@@ -81,6 +81,26 @@ func OpenWithBackup(ctx context.Context, address, dir string) (*DB, error) {
 // it connects when it is first needed. opened, if not nil, runs right after
 // that worked.
 func OpenLater(address, dir string, opened func(*DB)) (*DB, error) {
+	return openLater(address, dir, true, opened)
+}
+
+// OpenAsIs is Open for a server that shares the list with the user's own
+// computers: it doesn't upgrade a list made by an older version, which would
+// lock those out until they are updated, but fails with ErrOlderSchema. An
+// empty database still gets its tables.
+func OpenAsIs(ctx context.Context, address string) (*DB, error) {
+	db, err := openLater(address, "", false, nil)
+	if err != nil {
+		return nil, err
+	}
+	if err := db.Ready(ctx); err != nil {
+		db.Close()
+		return nil, err
+	}
+	return db, nil
+}
+
+func openLater(address, dir string, mayUpgrade bool, opened func(*DB)) (*DB, error) {
 	cfg, err := ParseAddress(address)
 	if err != nil {
 		return nil, err
@@ -93,7 +113,7 @@ func OpenLater(address, dir string, opened func(*DB)) (*DB, error) {
 	pool.SetConnMaxIdleTime(time.Minute)
 	db := &DB{pool: pool, address: address, use: use{wake: make(chan struct{}, 1)}, turn: make(chan struct{}, 1)}
 	db.open = func(ctx context.Context) (err error) {
-		if db.Backup, err = migrate(ctx, pool, dir, cfg.Host); err == nil && opened != nil {
+		if db.Backup, err = migrate(ctx, pool, dir, cfg.Host, mayUpgrade); err == nil && opened != nil {
 			opened(db)
 		}
 		return err
@@ -319,7 +339,7 @@ func LatestVersion() int {
 
 // migrate runs in one transaction: a migration that fails changes nothing.
 // It returns the backup it made in dir, if any.
-func migrate(ctx context.Context, db *sql.DB, dir, host string) (backup string, err error) {
+func migrate(ctx context.Context, db *sql.DB, dir, host string, mayUpgrade bool) (backup string, err error) {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return "", err
@@ -332,6 +352,9 @@ func migrate(ctx context.Context, db *sql.DB, dir, host string) (backup string, 
 	latest := LatestVersion()
 	if current > latest {
 		return "", ErrNewerSchema
+	}
+	if current > 0 && current < latest && !mayUpgrade {
+		return "", ErrOlderSchema
 	}
 	if current > 0 && current < latest && dir != "" {
 		if backup, err = writeBackup(ctx, db, dir, host, current); err != nil {

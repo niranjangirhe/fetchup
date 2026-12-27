@@ -2,6 +2,9 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } f
 import { Icon, type IconName } from './icons'
 import { useActions } from './actions'
 
+/** Not a list that is hosted online. */
+export const onThisComputer = /^(localhost|127\.|\[::1\])/.test(location.hostname)
+
 /** Plain text with `inline code` shown as code. No other formatting, no HTML. */
 export function Inline({ text }: { text: string }) {
   return (
@@ -37,7 +40,25 @@ export function Notice({
   )
 }
 
+/** Leads back here afterwards. Only for a list that is hosted online. */
+export function SignInLink({ className }: { className?: string }) {
+  const here = location.pathname + location.search
+  return (
+    <a className={className} href={'/sign-in?next=' + encodeURIComponent(here)}>
+      Sign in
+    </a>
+  )
+}
+
 export function SignedOut() {
+  if (!onThisComputer)
+    return (
+      <main className="alone">
+        <Notice icon="lock" title="You’re signed out">
+          <SignInLink className="button primary" />
+        </Notice>
+      </main>
+    )
   return (
     <main className="alone">
       <Notice icon="lock" title="Open your list from Fetchup">

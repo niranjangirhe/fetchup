@@ -23,6 +23,7 @@ import (
 	"syscall"
 
 	"github.com/niranjangirhe/fetchup/internal/agents"
+	"github.com/niranjangirhe/fetchup/internal/api"
 	"github.com/niranjangirhe/fetchup/internal/bridge"
 	"github.com/niranjangirhe/fetchup/internal/config"
 	"github.com/niranjangirhe/fetchup/internal/localpg"
@@ -37,6 +38,7 @@ const usage = `Fetchup
 
 Usage:
   todo serve [--addr host:port] [--quiet]   run the server (MCP at /mcp)
+  todo online                               run the web version on a host (settings: docs/HOSTING.md)
   todo server start | stop | restart        control the local server
   todo server enable | disable              Windows: run it at log on (scheduled task)
   todo mcp [--agent name]                   MCP over stdio for agents; forwards to the server
@@ -73,6 +75,8 @@ func main() {
 		fmt.Printf("todo %s (schema v%d)\n", version, store.LatestVersion())
 	case "serve":
 		err = serve(ctx, home, args)
+	case "online":
+		err = serveOnline(ctx, os.Getenv)
 	case "server":
 		err = serverCmd(ctx, home, args)
 	case "mcp":
@@ -185,7 +189,9 @@ func serve(ctx context.Context, home string, args []string) (err error) {
 	if config.HomeOverride() == "" {
 		go renameAgentEntries(log) // `claude mcp` can take seconds
 	}
-	closeDatabase := serveDatabase(ctx, home, cfg, gate, opt, log)
+	closeDatabase := serveDatabase(ctx, cfg, gate, opt, log, func(ctx context.Context) (*store.DB, api.Sync, func(), error) {
+		return openDatabase(ctx, home, cfg, log)
+	})
 	err = server.Serve(ctx, ln, gate, log)
 	shutdown()
 	closeDatabase()

@@ -121,17 +121,20 @@ func databaseHost(cfg *config.Config) (string, error) {
 	return c.Host, nil
 }
 
+// opener opens the database once.
+type opener func(context.Context) (db *store.DB, sync api.Sync, close func(), err error)
+
 // serveDatabase opens the database and hands it to the gate, retrying until
 // it works or ctx ends. There is no falling back from an online database to
 // the local one: items would end up in two places. The returned func waits
 // for the attempt under way and closes the database.
-func serveDatabase(ctx context.Context, home string, cfg *config.Config, gate *server.Gate, opt server.Options, log *slog.Logger) (closeAll func()) {
+func serveDatabase(ctx context.Context, cfg *config.Config, gate *server.Gate, opt server.Options, log *slog.Logger, open opener) (closeAll func()) {
 	done := make(chan struct{})
 	var closeDB func()
 	go func() {
 		defer close(done)
 		for wait := 5 * time.Second; ; wait = min(wait*2, time.Minute) {
-			db, sync, c, err := openDatabase(ctx, home, cfg, log)
+			db, sync, c, err := open(ctx)
 			if err == nil {
 				closeDB = c
 				copied := sync.Copy

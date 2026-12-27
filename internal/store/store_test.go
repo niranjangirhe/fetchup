@@ -107,6 +107,28 @@ func TestRefusesNewerSchema(t *testing.T) {
 	}
 }
 
+// A hosted server must not upgrade the list that older apps still use.
+func TestOpenAsIs(t *testing.T) {
+	ctx := context.Background()
+	address := pgtest.NewDatabase(t)
+	db, err := OpenAsIs(ctx, address) // an empty database gets its tables
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	old := LatestVersion() - 1
+	if _, err := db.pool.ExecContext(ctx, "UPDATE todo_for_ai.schema_version SET version = $1", old); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := OpenAsIs(ctx, address); !errors.Is(err, ErrOlderSchema) {
+		t.Fatalf("err = %v, want ErrOlderSchema", err)
+	}
+	var v int
+	if err := db.pool.QueryRowContext(ctx, "SELECT version FROM todo_for_ai.schema_version").Scan(&v); err != nil || v != old {
+		t.Fatalf("version = %d, %v; want %d", v, err, old)
+	}
+}
+
 func TestProgressIsAppendOnly(t *testing.T) {
 	ctx := context.Background()
 	db := open(t, pgtest.NewDatabase(t))

@@ -6,6 +6,9 @@
 //	/auth      swaps a one-time link for a browser session
 //	/          the web viewer
 //
+// It runs on the user's computer, or on the internet (Options.Online), where
+// a page to sign in replaces the one-time links; see online.go.
+//
 // Security, even on localhost (any program or web page on the computer can
 // reach 127.0.0.1):
 //   - every API and MCP request needs the access token (or, for the API, a
@@ -50,6 +53,10 @@ type Options struct {
 	Sync api.Sync // the exchange with the online list, if there is one
 
 	Agents func() []string // names of the connected agents; may be nil
+
+	// Online is for a server on the internet instead of on the user's
+	// computer (see online.go). BaseURL is then its public https address.
+	Online bool
 }
 
 // Handler builds the HTTP handler.
@@ -80,22 +87,34 @@ func Handler(svc *core.Service, opt Options) (http.Handler, error) {
 		if opt.Problem != nil {
 			problem, detail = opt.Problem()
 		}
-		writeHealth(w, opt.Version, problem, detail)
+		opt.writeHealth(w, problem, detail)
 	})
 	authm := auth.New(opt.Token)
+	authm.Online = opt.Online
 	mux.Handle("/mcp", authm.Require(false, mcpHandler))
 	apiHandler := api.Handler(svc, api.Options{
 		Auth: authm, UserName: opt.UserName, BaseURL: opt.BaseURL, Shutdown: opt.Shutdown, Logger: log, Sync: opt.Sync, Agents: opt.Agents,
 	})
 	mux.Handle("/api/", apiHandler)
 	mux.Handle("GET /auth", apiHandler)
-	mux.Handle("/", webui.Handler())
+	if opt.Online {
+		addSignIn(mux, authm)
+	} else {
+		mux.Handle("/", webui.Handler())
+	}
 
-	var h http.Handler = mux
-	h = http.NewCrossOriginProtection().Handler(h)
-	h = checkHost(h)
+	h := opt.protect(mux)
 	h = logRequests(log, h)
 	return h, nil
+}
+
+// protect refuses requests that other web pages send.
+func (opt Options) protect(h http.Handler) http.Handler {
+	h = http.NewCrossOriginProtection().Handler(h)
+	if opt.Online {
+		return onlineHeaders(h)
+	}
+	return checkHost(h)
 }
 
 // checkHost rejects requests that reached a loopback address but name some

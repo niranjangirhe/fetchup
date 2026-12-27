@@ -533,7 +533,7 @@ func (a *api) me(w http.ResponseWriter, r *http.Request) {
 // authLink gives a program (the CLI, the app) a one-time link that signs a
 // browser in. `next` is the page to land on.
 func (a *api) authLink(w http.ResponseWriter, r *http.Request) {
-	next := safeNext(r.URL.Query().Get("next"))
+	next := auth.SafeNext(r.URL.Query().Get("next"))
 	code := a.opt.Auth.NewCode()
 	url := strings.TrimRight(a.opt.BaseURL, "/") + "/auth?code=" + code + "&next=" + next
 	writeJSON(w, http.StatusOK, map[string]any{"url": url, "expires_in": 60})
@@ -548,15 +548,7 @@ func (a *api) authRedeem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.SetCookie(w, a.opt.Auth.SessionCookie())
-	http.Redirect(w, r, safeNext(q.Get("next")), http.StatusSeeOther)
-}
-
-// safeNext only allows paths on this server (no open redirects).
-func safeNext(next string) string {
-	if next == "" || !strings.HasPrefix(next, "/") || strings.HasPrefix(next, "//") || strings.Contains(next, "\\") {
-		return "/"
-	}
-	return next
+	http.Redirect(w, r, auth.SafeNext(q.Get("next")), http.StatusSeeOther)
 }
 
 func (a *api) shutdown(w http.ResponseWriter, r *http.Request) {

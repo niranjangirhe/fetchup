@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import { Link } from 'wouter'
 import { ActionsProvider, useActions } from './actions'
 import { getMe, isDown, SignedOutError } from './api'
-import { Dialog, Menu, Notice, SignedOut, Toasts } from './bits'
+import { Dialog, Menu, Notice, onThisComputer, SignedOut, SignInLink, Toasts } from './bits'
 import { CopyByHand, DeleteItem, EditItem, NewItem } from './Forms'
 import { focusCard } from './focus'
 import { clockTime } from './format'
@@ -304,8 +304,14 @@ function Banner() {
       <p>
         {problem === 'signed-out' ? (
           <>
-            <strong>You’re signed out.</strong> Open the list from the Fetchup app, or run <code>todo open</code>,
-            then come back here.
+            <strong>You’re signed out.</strong>{' '}
+            {onThisComputer ? (
+              <>
+                Open the list from the Fetchup app, or run <code>todo open</code>, then come back here.
+              </>
+            ) : (
+              <SignInLink />
+            )}
           </>
         ) : (
           <>

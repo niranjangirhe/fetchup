@@ -17,7 +17,7 @@ import {
   type Status,
 } from './api'
 import { useActions } from './actions'
-import { Inline, Loading, Menu, Notice, type MenuEntry } from './bits'
+import { Inline, Loading, Menu, Notice, onThisComputer, type MenuEntry } from './bits'
 import { ago, fullTime } from './format'
 import { Icon } from './icons'
 import { useClock, useLive, useQuery } from './live'
@@ -676,8 +676,6 @@ export function Down({ error }: { error?: Error }) {
     </Notice>
   )
 }
-
-const onThisComputer = /^(localhost|127\.|\[::1\])/.test(location.hostname)
 
 export function downWords(problem?: string) {
   return problem !== 'database' && onThisComputer

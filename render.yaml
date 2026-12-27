@@ -1,0 +1,16 @@
+# Runs the web version on Render's free plan. See docs/HOSTING.md.
+services:
+  - type: web
+    name: fetchup-web
+    runtime: docker
+    plan: free
+    region: singapore # near the database; can't be changed later
+    healthCheckPath: /health # doesn't touch the database, so that can sleep
+    # Deploy by hand: a push must not put a version online that is newer than
+    # the apps that share its database.
+    autoDeployTrigger: "off"
+    envVars:
+      - key: FETCHUP_KEY # what you sign in with
+        generateValue: true
+      - key: FETCHUP_DATABASE_URL # holds a password, so Render asks for it
+        sync: false

@@ -39,7 +39,7 @@ func NewGate(opt Options) *Gate {
 		g.mu.Lock()
 		problem, detail := g.problem, g.detail
 		g.mu.Unlock()
-		writeHealth(w, opt.Version, problem, detail)
+		opt.writeHealth(w, problem, detail)
 	})
 	mux.Handle("POST /api/v1/admin/shutdown", auth.New(opt.Token).Require(false, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if opt.Shutdown == nil {
@@ -53,7 +53,7 @@ func NewGate(opt Options) *Gate {
 		go opt.Shutdown()
 	})))
 	mux.HandleFunc("/", g.wait)
-	g.early = checkHost(http.NewCrossOriginProtection().Handler(mux))
+	g.early = opt.protect(mux)
 	return g
 }
 
@@ -62,7 +62,9 @@ func (g *Gate) Ready(h http.Handler) { g.set(h, "", "") }
 
 // Fail reports why the database can't be opened, with the technical message
 // if that says more. It may be called again, and followed by Ready.
-func (g *Gate) Fail(problem, detail string) { g.set(nil, problem, detail) }
+func (g *Gate) Fail(problem, detail string) {
+	g.set(nil, g.opt.publicProblem(problem), detail)
+}
 
 func (g *Gate) set(h http.Handler, problem, detail string) {
 	g.mu.Lock()
@@ -126,8 +128,11 @@ func unavailable(w http.ResponseWriter, r *http.Request, problem string) {
 
 func isAPI(path string) bool { return len(path) >= 5 && path[:5] == "/api/" }
 
-func writeHealth(w http.ResponseWriter, version, problem, detail string) {
+func (opt Options) writeHealth(w http.ResponseWriter, problem, detail string) {
+	if opt.Online {
+		problem, detail = opt.publicProblem(problem), "" // anyone can ask
+	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(localserver.Health{
-		App: localserver.AppName, OK: true, Version: version, Schema: store.LatestVersion(), Problem: problem, ProblemDetail: detail})
+		App: localserver.AppName, OK: true, Version: opt.Version, Schema: store.LatestVersion(), Problem: problem, ProblemDetail: detail})
 }

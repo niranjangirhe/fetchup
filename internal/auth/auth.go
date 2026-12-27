@@ -43,6 +43,12 @@ type Manager struct {
 	key    []byte
 	now    func() time.Time
 
+	// Online is for a server on the internet, reached over https. Its
+	// cookies are never sent without encryption, and do come along when a
+	// link on another site leads here: cross-origin changes are refused
+	// anyway (http.CrossOriginProtection).
+	Online bool
+
 	mu    sync.Mutex
 	codes map[string]time.Time // one-time code → expiry
 }
@@ -70,6 +76,12 @@ func (m *Manager) Identify(r *http.Request) Via {
 		return ViaSession
 	}
 	return ViaNone
+}
+
+// CheckKey reports whether key is the access token, for a person who types
+// it in to sign a browser in.
+func (m *Manager) CheckKey(key string) bool {
+	return subtle.ConstantTimeCompare([]byte("Bearer "+key), m.bearer) == 1
 }
 
 type ctxKey struct{}
@@ -132,6 +144,10 @@ func (m *Manager) Redeem(code string) bool {
 func (m *Manager) SessionCookie() *http.Cookie {
 	exp := m.now().Add(sessionTTL)
 	ts := strconv.FormatInt(exp.Unix(), 10)
+	sameSite := http.SameSiteStrictMode
+	if m.Online {
+		sameSite = http.SameSiteLaxMode
+	}
 	return &http.Cookie{
 		Name:     CookieName,
 		Value:    ts + "." + m.sign(ts),
@@ -139,7 +155,8 @@ func (m *Manager) SessionCookie() *http.Cookie {
 		Expires:  exp,
 		MaxAge:   int(sessionTTL.Seconds()),
 		HttpOnly: true,
-		SameSite: http.SameSiteStrictMode,
+		Secure:   m.Online,
+		SameSite: sameSite,
 	}
 }
 
@@ -159,6 +176,15 @@ func (m *Manager) validSession(v string) bool {
 	}
 	sec, err := strconv.ParseInt(ts, 10, 64)
 	return err == nil && m.now().Before(time.Unix(sec, 0))
+}
+
+// SafeNext returns the page to go to after signing in: next if it is a path
+// on this server, and the first page if not (no open redirects).
+func SafeNext(next string) string {
+	if !strings.HasPrefix(next, "/") || strings.HasPrefix(next, "//") || strings.Contains(next, "\\") {
+		return "/"
+	}
+	return next
 }
 
 func randomHex(n int) string {

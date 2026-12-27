@@ -34,7 +34,7 @@ todo open         # opens your list in the browser
 
 If `todo` isn't found, add `~/.local/bin` to your `PATH`.
 
-- **It runs on your computer only.** This isn't a website you can sign in to from elsewhere. To use one list on several computers, see [Where your list is kept](#where-your-list-is-kept).
+- **It runs on your computer only.** To use one list on several computers, see [Where your list is kept](#where-your-list-is-kept). To open it from a phone or any browser, [host the web version](docs/HOSTING.md) yourself.
 - **The server doesn't start at login.** It starts when you run `todo open` or when an agent needs it. `todo server stop` stops it.
 - **It doesn't update itself.** Run `git pull` and `make install` again, then `todo open`.
 - **What only the apps have:** the menu bar or tray panel, Quick Add from anywhere, and desktop notifications.

@@ -1,0 +1,11 @@
+# Only what the Dockerfile copies.
+*
+!go.mod
+!go.sum
+!cmd
+!internal
+!apps
+apps/*
+!apps/viewer
+apps/viewer/node_modules
+internal/webui/static/app

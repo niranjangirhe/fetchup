@@ -27,6 +27,14 @@ func Built() bool {
 	return err == nil
 }
 
+// SecurityHeaders sets what every page of the server needs.
+func SecurityHeaders(w http.ResponseWriter) {
+	h := w.Header()
+	h.Set("Content-Security-Policy", csp)
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Referrer-Policy", "no-referrer")
+}
+
 // Handler serves the viewer: real files when they exist, otherwise
 // index.html so client-side routes (/items/td_x) work on reload.
 func Handler() http.Handler {
@@ -37,10 +45,8 @@ func Handler() http.Handler {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
+		SecurityHeaders(w)
 		h := w.Header()
-		h.Set("Content-Security-Policy", csp)
-		h.Set("X-Content-Type-Options", "nosniff")
-		h.Set("Referrer-Policy", "no-referrer")
 
 		if !built {
 			h.Set("Cache-Control", "no-cache")
