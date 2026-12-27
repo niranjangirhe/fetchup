@@ -17,8 +17,16 @@ To try it without risk, use a copy of your list first. On Neon that is a new bra
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/niranjangirhe/fetchup)
 
 1. Click the button and sign in to Render.
-2. Paste the database address as `FETCHUP_DATABASE_URL`, and confirm. The first build takes a minute or two.
-3. Open the new service in Render's dashboard. Its page shows the public address, which ends in `.onrender.com`.
+2. Fill in the form, then click **Deploy Blueprint**. The first build takes a minute or two.
+
+   | Field | What to put there |
+   |---|---|
+   | **Blueprint Name** | Any name, for example `fetchup`. Only you see it. |
+   | **Branch** | Leave `main`. |
+   | **Blueprint Path** | Leave it empty. It means `render.yaml`. |
+   | **Specified configurations**, the value of `FETCHUP_DATABASE_URL` | Paste the database address. |
+
+3. Open the new service, `fetchup-web`, in Render's dashboard. Its page shows the public address, which ends in `.onrender.com`.
 4. On its **Environment** page, copy the value of `FETCHUP_KEY`. Render made it up for you. Save it in your password manager.
 5. Open the public address and sign in with that key. The browser stays signed in for 30 days.
 
@@ -26,15 +34,25 @@ The server runs in Singapore. If your database is far from there, fork this repo
 
 ### From a terminal
 
-The same with [Render's CLI](https://render.com/docs/cli) (on Windows: `winget install render.cli`):
+The same with [Render's CLI](https://render.com/docs/cli) (on Windows: `winget install render.cli`). Sign in, which opens your browser:
 
 ```sh
 render login
+```
+
+Choose your workspace:
+
+```sh
 render workspace set
+```
+
+Make a plan:
+
+```sh
 render blueprints create --repo https://github.com/niranjangirhe/fetchup --auto-sync=false
 ```
 
-The last command only makes a plan. It names a file on your computer with an empty `value` for `FETCHUP_DATABASE_URL`, and the ID of the plan, `exs-…`. Put the address between the quotes, save the file, and deploy:
+This doesn't start anything yet. It names a file on your computer with an empty `value` for `FETCHUP_DATABASE_URL`, and the ID of the plan, `exs-…`. Put the address between the quotes, save the file, and deploy:
 
 ```sh
 render blueprints approve exs-…
@@ -76,7 +94,7 @@ bearer_token_env_var = "FETCHUP_KEY"
 
 ## Later
 
-**Update it.** Pushes and new releases don't change your server. Update the apps on your computers first, then choose **Manual Deploy** on the service's page, or run `render deploys create <service-id>`.
+**Update it.** New versions of Fetchup don't change your server by themselves. The exception is `render.yaml`, the file with the service's settings: if you used the button, Render applies later changes to it, unless you turn that off in the settings of the Blueprint. Update the apps on your computers first, then choose **Manual Deploy** on the service's page, or run `render deploys create <service-id>`.
 
 The server and the apps share one database, so they have to agree on how the list is stored. The server never upgrades a list by itself, because that would lock out apps that are older. If the two don't match, it says that it can't open the database.
 

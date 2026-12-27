@@ -8,39 +8,124 @@
 
 ## Install
 
-**Mac** (macOS 14 or later, Apple Silicon or Intel)
+Choose one:
 
-1. Download `Fetchup-<version>.dmg` from the [latest release](https://github.com/niranjangirhe/fetchup/releases/latest) and drag **Fetchup** into Applications.
-2. Open it and click **Set Up**.
+- [Mac app](#mac)
+- [Windows app](#windows)
+- [Without the app](#without-the-app), on a Mac or Linux
+- [Host it yourself on Render](#host-it-yourself-on-render), to use your list on a phone, in any browser and in Claude on the web
 
-**Windows** (10 or 11)
+---
 
-1. Download `Fetchup-<version>-windows-setup.exe` from the [latest release](https://github.com/niranjangirhe/fetchup/releases/latest) and run it. It isn't signed yet: if Windows shows "Windows protected your PC", choose **More info › Run anyway**.
-2. Follow the setup window.
+### Mac
 
-Setup connects Claude Code, Codex, Antigravity and Antigravity IDE, installs the `todo` command, and asks where to keep your list. Both apps update themselves.
+You need macOS 14 or later, on Apple Silicon or Intel.
 
-### Without the app (Mac or Linux, from source)
+1. Download `Fetchup-<version>.dmg` from the [latest release](https://github.com/niranjangirhe/fetchup/releases/latest).
+2. Open it and drag **Fetchup** into Applications.
+3. Open Fetchup and click **Set Up**. It connects Claude Code, Codex, Antigravity and Antigravity IDE, installs the `todo` command, and asks where to keep your list.
 
-You can also run Fetchup without the desktop app and use the list in your browser. There is no ready-made download for this yet, so you build it yourself. You need Git, `make`, [Go](https://go.dev/dl/) 1.27 or later and [Node](https://nodejs.org) 22.12 or later.
+The app updates itself.
 
-```sh
-git clone https://github.com/niranjangirhe/fetchup.git
-cd fetchup
-make install      # puts todo in ~/.local/bin, with its own Postgres in ~/.local/lib/fetchup
-todo setup all    # connects the agents you have installed
-todo open         # opens your list in the browser
-```
+---
 
-If `todo` isn't found, add `~/.local/bin` to your `PATH`.
+### Windows
 
-- **It runs on your computer only.** To use one list on several computers, see [Where your list is kept](#where-your-list-is-kept). To open it from a phone, see [Open it from anywhere](#open-it-from-anywhere).
+You need Windows 10 or 11.
+
+1. Download `Fetchup-<version>-windows-setup.exe` from the [latest release](https://github.com/niranjangirhe/fetchup/releases/latest).
+2. Run it. It isn't signed yet: if Windows shows "Windows protected your PC", choose **More info › Run anyway**.
+3. Follow the setup window. It connects Claude Code, Codex, Antigravity and Antigravity IDE, installs the `todo` command, and asks where to keep your list.
+
+The app updates itself.
+
+---
+
+### Without the app
+
+On a Mac or Linux you can run Fetchup without the desktop app and use the list in your browser. There is no ready-made download for this yet, so you build it yourself. You need Git, `make`, [Go](https://go.dev/dl/) 1.27 or later and [Node](https://nodejs.org) 22.12 or later.
+
+Don't install this next to the Mac app: they would share one list and one server.
+
+1. Get the code:
+
+   ```sh
+   git clone https://github.com/niranjangirhe/fetchup.git
+   ```
+
+2. Go into its folder:
+
+   ```sh
+   cd fetchup
+   ```
+
+3. Build and install it. This puts `todo` in `~/.local/bin`, and its own Postgres in `~/.local/lib/fetchup`:
+
+   ```sh
+   make install
+   ```
+
+4. Connect the agents you have installed:
+
+   ```sh
+   todo setup all
+   ```
+
+   If `todo` isn't found, add `~/.local/bin` to your `PATH`.
+
+5. Open your list in the browser:
+
+   ```sh
+   todo open
+   ```
+
+Good to know:
+
+- **It runs on your computer only.** To use one list on several computers, see [Where your list is kept](#where-your-list-is-kept).
 - **The server doesn't start at login.** It starts when you run `todo open` or when an agent needs it. `todo server stop` stops it.
 - **It doesn't update itself.** Run `git pull` and `make install` again, then `todo open`.
 - **What only the apps have:** the menu bar or tray panel, Quick Add from anywhere, and desktop notifications.
 - **To remove it:** run `todo uninstall`, then `rm -rf ~/.local/bin/todo ~/.local/lib/fetchup`. Your to-dos are kept unless you add `--delete-data`.
 
-Don't install this next to the Mac app: they would share one list and one server.
+---
+
+### Host it yourself on Render
+
+This puts the web page on a server of your own. You can open your list on a phone or any computer, also while yours is off, and agents that don't run on your computer can use it, such as Claude on the web. [Render](https://render.com)'s free plan is enough. The server then sleeps when unused and takes about a minute to wake up.
+
+**1. Get the address of an online database**
+
+The list has to be in an online Postgres database, for example a free one from [Neon](https://neon.com).
+
+- If the Fetchup app already keeps your list online, use the same database. You then see the same list everywhere.
+- If not, create a project on Neon. An empty database is fine.
+
+On Neon, click **Connect** in your project, show the password and copy the address. It looks like `postgresql://user:password@host/name`. It holds your password, so don't share it.
+
+**2. Click the button and sign in to Render**
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/niranjangirhe/fetchup)
+
+**3. Fill in the form**
+
+| Field | What to put there |
+|---|---|
+| **Blueprint Name** | Any name, for example `fetchup`. Only you see it. |
+| **Branch** | Leave `main`. |
+| **Blueprint Path** | Leave it empty. |
+| **Specified configurations**, the value of `FETCHUP_DATABASE_URL` | Paste the database address from step 1. |
+
+Then click **Deploy Blueprint**. The first build takes a minute or two.
+
+**4. Copy your access key**
+
+Open the new service, `fetchup-web`, in Render's dashboard. On its **Environment** page, copy the value of `FETCHUP_KEY`, which Render has made up for you, and save it in your password manager. Whoever has this key can read and change the whole list.
+
+**5. Open your list**
+
+The address is at the top of the service's page and ends in `.onrender.com`. Open it, paste the access key and click **Sign in**. The browser stays signed in for 30 days.
+
+Next, [connect Claude and other agents](docs/HOSTING.md#connect-agents). The [hosting guide](docs/HOSTING.md) also covers updates, changing the key, other hosts, and what to do when something doesn't work.
 
 ---
 
@@ -130,7 +215,7 @@ Out of usage halfway through? Ask your agent for a handoff. It writes down what'
 
 - **Mac and Windows apps**: native windows, a menu bar or tray panel, Quick Add (⌃⌥Space on Mac, Win+Alt+N on Windows) and notifications.
 - **Web page**: `todo open` shows the same list in your browser, with a command palette (⌘K or Ctrl+K).
-- **From anywhere**: [host the web version](#open-it-from-anywhere) to use the list on your phone and in Claude on the web.
+- **From anywhere**: [host it yourself on Render](#host-it-yourself-on-render) to use the list on your phone and in Claude on the web.
 - **MCP server**: the tools agents use are `create_item`, `list_items`, `get_item`, `pull_item`, `update_item`, `update_context`, `add_progress`, `ask_question`, `answer_question`, `complete_item` and `list_projects`. Setup adds it to the agents above, with a short [guide](internal/agents/skill/SKILL.md) that teaches them to use the list well. In another MCP client, add a server that runs `todo mcp --agent <name>`.
 - **Terminal**: `todo add "Title" --summary "…"`, `todo status`, `todo setup all` and more; `todo help` lists them.
 - **REST API**: at `/api/v1` on the local server, with the access token from `config.toml`.
@@ -142,7 +227,7 @@ By default on your own computer: the app runs a small private Postgres database 
 Setup asks where to keep it. You can change that later in **Settings › Your List** (**Your list** on Windows):
 
 - **Only on this Mac** or **this PC**: the default.
-- **Online, for all your devices**: an online Postgres database you own, such as Neon or Supabase. Paste the address your provider shows, press **Test Connection**, then **Use This List…**. The app asks whether to bring your to-dos along.
+- **Online, for all your devices**: an online Postgres database you own, such as Neon or Supabase. Paste the address your provider shows, press **Test Connection**, then **Use This List…**. The app asks whether to bring your to-dos along. With an online list you can also [host the web page yourself](#host-it-yourself-on-render).
 
 From a terminal, the same is done with these commands (they read the address from standard input, so it doesn't end up in your shell's history or the process list):
 
@@ -169,18 +254,6 @@ About an online list:
 - On Supabase, live changes need the Session pooler address (port 5432), not the transaction pooler (port 6543).
 - Anyone with the address can read and change the whole list, so this is for one person's devices.
 - The address, with its password, is kept in `config.toml` in the data folder, readable only by you. It is never shown again, logged or sent to the web page.
-
-### Open it from anywhere
-
-You can put the web page on a server of your own and open your list on a phone or any computer, also while yours is off. Agents that don't run on your computer, such as Claude on the web, can use it there too.
-
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/niranjangirhe/fetchup)
-
-1. Keep your list online: see [above](#where-your-list-is-kept).
-2. Click the button, sign in to [Render](https://render.com) and paste the address of your database. The free plan is enough; the server then sleeps when unused and takes about a minute to wake up.
-3. Copy the access key, `FETCHUP_KEY`, from the service's **Environment** page on Render, and sign in with it at the address Render shows.
-
-Whoever has that key can read and change the whole list. The [hosting guide](docs/HOSTING.md) has the details: connecting Claude and other agents, updates, changing the key, other hosts, and what to do when something doesn't work.
 
 ### Uninstalling the Mac app
 
