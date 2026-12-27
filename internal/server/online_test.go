@@ -126,6 +126,54 @@ func TestOnlineSignIn(t *testing.T) {
 	}
 }
 
+// Agents on the internet, such as Claude's connectors, name the website they
+// belong to. What lets them in is the key, and nothing else does.
+func TestOnlineAgents(t *testing.T) {
+	o := startOnline(t)
+	call := func(h map[string]string) (int, string) {
+		t.Helper()
+		req, err := http.NewRequest("POST", o.url+"/mcp", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Host = "list.example.com"
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Accept", "application/json, text/event-stream")
+		for k, v := range h {
+			req.Header.Set(k, v)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		b, _ := io.ReadAll(resp.Body)
+		return resp.StatusCode, string(b)
+	}
+	resp, _ := o.do("POST", "/sign-in", url.Values{"key": {onlineKey}}, nil)
+	cookie := resp.Cookies()[0].Name + "=" + resp.Cookies()[0].Value
+
+	for name, origin := range map[string]string{"no website": "", "claude.ai": "https://claude.ai"} {
+		h := map[string]string{"Authorization": "Bearer " + onlineKey}
+		if origin != "" {
+			h["Origin"] = origin
+		}
+		if code, body := call(h); code != http.StatusOK || !strings.Contains(body, "create_item") {
+			t.Errorf("%s, with the key = %d %.200s", name, code, body)
+		}
+		h["Authorization"] = "Bearer wrong"
+		if code, _ := call(h); code != http.StatusUnauthorized {
+			t.Errorf("%s, with a wrong key = %d", name, code)
+		}
+		// A web page can't use the sign-in of the browser it is open in.
+		delete(h, "Authorization")
+		h["Cookie"] = cookie
+		if code, _ := call(h); code != http.StatusUnauthorized {
+			t.Errorf("%s, with the cookie = %d", name, code)
+		}
+	}
+}
+
 // Strangers can't stop it, and don't learn about the database.
 func TestOnlineTellsNothing(t *testing.T) {
 	o := startOnline(t)

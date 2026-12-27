@@ -79,6 +79,9 @@ func Handler(svc *core.Service, opt Options) (http.Handler, error) {
 			JSONResponse:                 true,
 			PropagateRequestCancellation: true,
 			MaxRequestBodyBytes:          2 << 20,
+			// A host's proxy may connect from the same machine, for requests
+			// that name the public address. See checkHost for the other case.
+			DisableLocalhostProtection: opt.Online,
 		})
 
 	mux := http.NewServeMux()
@@ -110,11 +113,15 @@ func Handler(svc *core.Service, opt Options) (http.Handler, error) {
 
 // protect refuses requests that other web pages send.
 func (opt Options) protect(h http.Handler) http.Handler {
-	h = http.NewCrossOriginProtection().Handler(h)
+	crossOrigin := http.NewCrossOriginProtection()
 	if opt.Online {
-		return onlineHeaders(h)
+		// Agents that run on a website, such as Claude's connectors, name it
+		// as the origin. /mcp takes only the token, never a browser's
+		// cookie, so a web page gains nothing from the browser it is in.
+		crossOrigin.AddInsecureBypassPattern("/mcp")
+		return onlineHeaders(crossOrigin.Handler(h))
 	}
-	return checkHost(h)
+	return checkHost(crossOrigin.Handler(h))
 }
 
 // checkHost rejects requests that reached a loopback address but name some
