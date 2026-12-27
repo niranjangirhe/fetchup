@@ -4,11 +4,23 @@ The web version is your list on a server on the internet. You can open it on a p
 
 It is for one person. Whoever has the access key can read, change and delete the whole list.
 
+- [Before you start](#before-you-start)
+- [Deploy on Render](#deploy-on-render)
+- [Connect agents](#connect-agents)
+- [Update it](#update-it)
+- [Change the database](#change-the-database)
+- [Change the access key](#change-the-access-key)
+- [If something doesn't work](#if-something-doesnt-work)
+- [On another host](#on-another-host)
+
 ## Before you start
 
-- **An online list.** The web version needs your list in an online Postgres, such as [Neon](https://neon.com) or Supabase. In the app, choose it in **Settings › Your List**; see [Where your list is kept](../README.md#where-your-list-is-kept). An empty database works too.
-- **Its address**, `postgres://user:password@host/name`. It holds the password, so keep it out of chats, issues and screenshots.
-- **A [Render](https://render.com) account.** Its free plan is enough. Another host works too: see [On another host](#on-another-host).
+You need the address of an online Postgres database, and a [Render](https://render.com) account. Render's free plan is enough.
+
+- **If the Fetchup app already keeps your list online**, use the same database. You then see the same list everywhere.
+- **If not**, create a project on [Neon](https://neon.com), for example. An empty database is fine. To see its list in the app too, choose it there in **Settings › Your List**.
+
+On Neon, click **Connect** in your project, show the password and copy the address. It looks like `postgresql://user:password@host/name`. It holds your password, so keep it out of chats, issues and screenshots.
 
 To try it without risk, use a copy of your list first. On Neon that is a new branch, which has an address of its own.
 
@@ -92,17 +104,37 @@ bearer_token_env_var = "FETCHUP_KEY"
 
 **ChatGPT** can't connect at the moment. For its own connectors it offers OAuth or no sign-in, and Fetchup has neither.
 
-## Later
+## Update it
 
-**Update it.** New versions of Fetchup don't change your server by themselves. The exception is `render.yaml`, the file with the service's settings: if you used the button, Render applies later changes to it, unless you turn that off in the settings of the Blueprint. Update the apps on your computers first, then choose **Manual Deploy** on the service's page, or run `render deploys create <service-id>`.
+New versions of Fetchup don't change your server by themselves. Update the apps on your computers first, then choose **Manual Deploy** on the service's page, or run:
+
+```sh
+render deploys create <service-id>
+```
 
 The server and the apps share one database, so they have to agree on how the list is stored. The server never upgrades a list by itself, because that would lock out apps that are older. If the two don't match, it says that it can't open the database.
 
-**Change the access key.** Edit `FETCHUP_KEY` on the **Environment** page and choose **Save and deploy**. Every browser is signed out, and agents need the new key.
+One thing does change without you: if you used the button, Render applies later changes to `render.yaml`, the file with the service's settings. You can turn that off in the settings of the Blueprint.
 
-**Change the database password.** Put the new address in `FETCHUP_DATABASE_URL` in the same way, and in **Settings › Your List** in the app on each computer.
+## Change the database
 
-**Stop using it.** Delete the service in its settings on Render. Your list stays in your database.
+Do this to use another database, or when its password has changed:
+
+1. Open the service in Render's dashboard and go to its **Environment** page.
+2. Replace the value of `FETCHUP_DATABASE_URL` with the new address.
+3. Choose **Save and deploy**.
+
+If the app on your computers uses the same database, change the address there too, in **Settings › Your List**. [Without the app](WITHOUT-THE-APP.md#use-an-online-postgres-database), use `todo config set database online --stdin`.
+
+Another database is another list. To-dos don't move along by themselves; `todo copy` copies them.
+
+## Change the access key
+
+On the **Environment** page, replace the value of `FETCHUP_KEY` with random text of at least 32 characters, and choose **Save and deploy**. Every browser is signed out, and agents need the new key.
+
+## Stop using it
+
+Delete the service in its settings on Render. Your list stays in your database.
 
 ## If something doesn't work
 

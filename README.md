@@ -43,89 +43,17 @@ The app updates itself.
 
 ### Without the app
 
-On a Mac or Linux you can run Fetchup without the desktop app and use the list in your browser. There is no ready-made download for this yet, so you build it yourself. You need Git, `make`, [Go](https://go.dev/dl/) 1.27 or later and [Node](https://nodejs.org) 22.12 or later.
+On a Mac or Linux you can build Fetchup from source and use your list in the browser.
 
-Don't install this next to the Mac app: they would share one list and one server.
-
-1. Get the code:
-
-   ```sh
-   git clone https://github.com/niranjangirhe/fetchup.git
-   ```
-
-2. Go into its folder:
-
-   ```sh
-   cd fetchup
-   ```
-
-3. Build and install it. This puts `todo` in `~/.local/bin`, and its own Postgres in `~/.local/lib/fetchup`:
-
-   ```sh
-   make install
-   ```
-
-4. Connect the agents you have installed:
-
-   ```sh
-   todo setup all
-   ```
-
-   If `todo` isn't found, add `~/.local/bin` to your `PATH`.
-
-5. Open your list in the browser:
-
-   ```sh
-   todo open
-   ```
-
-Good to know:
-
-- **It runs on your computer only.** To use one list on several computers, see [Where your list is kept](#where-your-list-is-kept).
-- **The server doesn't start at login.** It starts when you run `todo open` or when an agent needs it. `todo server stop` stops it.
-- **It doesn't update itself.** Run `git pull` and `make install` again, then `todo open`.
-- **What only the apps have:** the menu bar or tray panel, Quick Add from anywhere, and desktop notifications.
-- **To remove it:** run `todo uninstall`, then `rm -rf ~/.local/bin/todo ~/.local/lib/fetchup`. Your to-dos are kept unless you add `--delete-data`.
+**[Guide: Fetchup without the app](docs/WITHOUT-THE-APP.md)** · [Connect your agents](docs/WITHOUT-THE-APP.md#connect-your-agents) · [Use your own Postgres](docs/WITHOUT-THE-APP.md#use-an-online-postgres-database)
 
 ---
 
 ### Host it yourself on Render
 
-This puts the web page on a server of your own. You can open your list on a phone or any computer, also while yours is off, and agents that don't run on your computer can use it, such as Claude on the web. [Render](https://render.com)'s free plan is enough. The server then sleeps when unused and takes about a minute to wake up.
+Put the web version on a server of your own, on Render's free plan, to open your list on a phone or in any browser and use it in Claude on the web.
 
-**1. Get the address of an online database**
-
-The list has to be in an online Postgres database, for example a free one from [Neon](https://neon.com).
-
-- If the Fetchup app already keeps your list online, use the same database. You then see the same list everywhere.
-- If not, create a project on Neon. An empty database is fine.
-
-On Neon, click **Connect** in your project, show the password and copy the address. It looks like `postgresql://user:password@host/name`. It holds your password, so don't share it.
-
-**2. Click the button and sign in to Render**
-
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/niranjangirhe/fetchup)
-
-**3. Fill in the form**
-
-| Field | What to put there |
-|---|---|
-| **Blueprint Name** | Any name, for example `fetchup`. Only you see it. |
-| **Branch** | Leave `main`. |
-| **Blueprint Path** | Leave it empty. |
-| **Specified configurations**, the value of `FETCHUP_DATABASE_URL` | Paste the database address from step 1. |
-
-Then click **Deploy Blueprint**. The first build takes a minute or two.
-
-**4. Copy your access key**
-
-Open the new service, `fetchup-web`, in Render's dashboard. On its **Environment** page, copy the value of `FETCHUP_KEY`, which Render has made up for you, and save it in your password manager. Whoever has this key can read and change the whole list.
-
-**5. Open your list**
-
-The address is at the top of the service's page and ends in `.onrender.com`. Open it, paste the access key and click **Sign in**. The browser stays signed in for 30 days.
-
-Next, [connect Claude and other agents](docs/HOSTING.md#connect-agents). The [hosting guide](docs/HOSTING.md) also covers updates, changing the key, other hosts, and what to do when something doesn't work.
+**[Guide: Hosting the web version](docs/HOSTING.md)** · [Connect your agents](docs/HOSTING.md#connect-agents) · [Change the Postgres address](docs/HOSTING.md#change-the-database)
 
 ---
 
