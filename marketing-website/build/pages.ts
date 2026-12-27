@@ -14,6 +14,7 @@ import {
 } from '../src/routes.ts'
 import { gitDates, type Dates } from './dates.ts'
 import { llmsTxt } from './llms.ts'
+import { HOME_PICTURE, sharePicture, type SharePicture } from './share.ts'
 import { guideData, guidesData, homeData } from './structured-data.ts'
 
 const EMPTY_ROOT = '<div id="root"></div>'
@@ -25,7 +26,9 @@ type Page = {
   description: string
   /** Files whose last commit is when the page last changed. */
   sources: string[]
-  data?: (dates: Dates) => object
+  /** Its picture in public/share. Home has its own, in index.html. */
+  picture?: string
+  data?: (dates: Dates, picture: SharePicture) => object
 }
 
 const PAGES: Page[] = [
@@ -41,6 +44,7 @@ const PAGES: Page[] = [
     title: `${GUIDES_TITLE} · Fetchup`,
     description: GUIDES_DESCRIPTION,
     sources: ['src/routes.ts'],
+    picture: 'guides',
     data: guidesData,
   },
   ...GUIDES.map((guide) => ({
@@ -48,7 +52,8 @@ const PAGES: Page[] = [
     title: `${guide.searchTitle} · Fetchup`,
     description: guide.searchDescription,
     sources: [`src/guides/${guide.slug}.tsx`],
-    data: (dates: Dates) => guideData(guide, dates),
+    picture: guide.slug,
+    data: (dates: Dates, picture: SharePicture) => guideData(guide, dates, picture.url),
   })),
 ]
 
@@ -106,10 +111,12 @@ export function pages(appVersion: string): Plugin {
         mkdirSync(dirname(file), { recursive: true })
         writeFileSync(file, html)
       }
-      const page = (path: string, title: string, description: string, extraHead: string) => {
+      const page = (path: string, title: string, description: string, picture: SharePicture, extraHead: string) => {
         let html = swap(template, escapeHtml(HOME_TITLE), escapeHtml(title))
         html = swap(html, escapeHtml(HOME_DESCRIPTION), escapeHtml(description))
         html = swap(html, `"${SITE_URL}"`, `"${SITE_URL}${path}"`)
+        html = swap(html, `"${HOME_PICTURE.url}"`, `"${picture.url}"`)
+        html = swap(html, `"${escapeHtml(HOME_PICTURE.alt)}"`, `"${escapeHtml(picture.alt)}"`)
         html = swap(html, '</head>', `  ${extraHead}\n  </head>`)
         const text = render(path)
         if (!text.includes('<h1')) throw new Error(`No heading in the text of /${path}`)
@@ -117,17 +124,24 @@ export function pages(appVersion: string): Plugin {
       }
 
       const urls: string[] = []
-      for (const { path, title, description, sources, data } of PAGES) {
+      for (const { path, title, description, sources, picture: name, data } of PAGES) {
         const dates = gitDates(config.root, sources)
         if (!dates.modified) this.warn(`No date for /${path}: the build needs the full git history`)
-        const json = JSON.stringify(data ? data(dates) : homeData(appVersion)).replace(/</g, '\\u003c')
-        write(path, page(path, title, description, `<script type="application/ld+json">${json}</script>`))
+        const picture = name ? sharePicture(config.root, name) : HOME_PICTURE
+        const json = JSON.stringify(data ? data(dates, picture) : homeData(appVersion)).replace(/</g, '\\u003c')
+        write(path, page(path, title, description, picture, `<script type="application/ld+json">${json}</script>`))
         const lastmod = dates.modified ? `<lastmod>${dates.modified}</lastmod>` : ''
         urls.push(`  <url><loc>${SITE_URL}${path}</loc>${lastmod}</url>`)
       }
       write(
         '404.html',
-        page('404.html', 'Page not found · Fetchup', HOME_DESCRIPTION, '<meta name="robots" content="noindex" />'),
+        page(
+          '404.html',
+          'Page not found · Fetchup',
+          HOME_DESCRIPTION,
+          HOME_PICTURE,
+          '<meta name="robots" content="noindex" />',
+        ),
       )
       write(
         'sitemap.xml',

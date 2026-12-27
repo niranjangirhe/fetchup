@@ -80,7 +80,7 @@ export function guidesData() {
   )
 }
 
-export function guideData(guide: GuideMeta, dates: Dates) {
+export function guideData(guide: GuideMeta, dates: Dates, image: string) {
   const url = SITE_URL + guidePath(guide.slug)
   return graph(
     website,
@@ -91,7 +91,7 @@ export function guideData(guide: GuideMeta, dates: Dates) {
       description: guide.searchDescription,
       url,
       mainEntityOfPage: url,
-      image: IMAGE,
+      image,
       inLanguage: 'en',
       datePublished: dates.published,
       dateModified: dates.modified,

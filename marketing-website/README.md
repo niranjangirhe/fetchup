@@ -33,6 +33,12 @@ The site is one React app with a few pages: the home page, `guides/`, and one pa
 
 To add a guide: add it to `GUIDES` in `src/routes.ts`, write its sections in `src/guides/<slug>.tsx`, and give it a drawing and its sections in `src/Guides.tsx`. The sitemap, the structured data and `llms.txt` pick it up from `GUIDES`.
 
+### Share pictures
+
+Each guide has its own picture for shared links, made from its title and its drawing. After changing either, or adding a guide, run `npm run share-pictures` and commit the PNGs. It needs Chrome or Edge. A new guide also needs a description of its picture in `build/share.ts`, and the build stops if the picture or the description is missing.
+
+### Built pages
+
 Because the build draws the pages before anyone visits:
 
 - A component's first render must not depend on the visitor (their system, theme or window). Put what differs in CSS, as the download buttons do with `data-platform` from `index.html`, or read it in an effect or with `useSyncExternalStore`.
@@ -42,6 +48,7 @@ Because the build draws the pages before anyone visits:
 ## Structure
 
 - `build/pages.ts`: writes the pages, the sitemap and `llms.txt` after the build. `build/structured-data.ts` has the schema.org data, `build/llms.ts` the text of `llms.txt`, and `build/dates.ts` reads the pages' dates from git
+- `build/share.ts`: the share pictures' addresses and descriptions. `build/draw-share-pictures.ts` draws them
 - `src/prerender.ts`: draws a page as HTML, for the build only
 - `src/App.tsx`: picks the page, and holds the header (sticky, with the theme switch) and the footer
 - `src/Home.tsx`: the home page's sections (hero, why, free and open source, what you can do with it, what's in a to-do, the app, one list on all your computers, up and running in five minutes, guides, questions, download)
@@ -57,7 +64,8 @@ Because the build draws the pages before anyone visits:
 - `src/index.css`: styles. Colours are variables at the top, once for the light page and once for the dark one
 - `index.html`: page title and Open Graph / Twitter social preview metadata for the home page
 - `public/screenshots/`: compressed WebP screenshots of the app (captured from an isolated `FETCHUP_HOME` local list with invented example to-dos)
-- `public/og-image.png`: 1200×630 social preview image
+- `public/og-image.png`: 1200×630 social preview image of the home page
+- `public/share/`: the same for the list of guides and for each guide
 - `public/appcast.xml`: Mac update feed, written by the release workflow: do not edit by hand
 - `public/favicon.svg`: logo / favicon
 - `public/robots.txt`: lets every crawler in and points to the sitemap
