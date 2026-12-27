@@ -22,15 +22,14 @@ export function Chat({ children }: { children: ReactNode }) {
   return <div className="guide-chat">{children}</div>
 }
 
-/** Words to give to an agent, with a button that copies them. */
-export function Prompt({ children, label = 'say this to your agent' }: { children: string; label?: string }) {
+function CopyButton({ text }: { text: string }) {
   const [copied, setCopied] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => clearTimeout(timer.current), [])
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(children)
+      await navigator.clipboard.writeText(text)
       setCopied(true)
       clearTimeout(timer.current)
       timer.current = setTimeout(() => setCopied(false), 1800)
@@ -40,15 +39,34 @@ export function Prompt({ children, label = 'say this to your agent' }: { childre
   }
 
   return (
+    <button type="button" className="copy" onClick={copy} aria-live="polite">
+      {copied ? 'Copied' : 'Copy'}
+    </button>
+  )
+}
+
+/** Words to give to an agent, with a button that copies them. */
+export function Prompt({ children, label = 'say this to your agent' }: { children: string; label?: string }) {
+  return (
     <figure className="prompt">
       <figcaption className="pen">{label}</figcaption>
       <div>
         <p>{children}</p>
-        <button type="button" onClick={copy} aria-live="polite">
-          {copied ? 'Copied' : 'Copy'}
-        </button>
+        <CopyButton text={children} />
       </div>
     </figure>
+  )
+}
+
+/** One command for a terminal, or lines for a settings file, with a button that copies it. */
+export function Command({ children }: { children: string }) {
+  return (
+    <div className="command">
+      <pre>
+        <code>{children}</code>
+      </pre>
+      <CopyButton text={children} />
+    </div>
   )
 }
 

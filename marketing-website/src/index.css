@@ -1754,7 +1754,7 @@ main {
   margin-top: 18px;
 }
 
-.prose a {
+.prose a:not(.btn) {
   color: var(--green-ink);
   text-decoration-thickness: 1.5px;
 }
@@ -1793,7 +1793,7 @@ main {
   line-height: 1.45;
 }
 
-.prompt button {
+.copy {
   flex: none;
   min-width: 78px;
   padding: 8px 14px;
@@ -1808,7 +1808,7 @@ main {
   box-shadow: 0 0 0 1px var(--ink-20);
 }
 
-.prompt button:hover {
+.copy:hover {
   box-shadow: 0 0 0 1.5px var(--green-ink);
 }
 
@@ -2034,6 +2034,40 @@ main {
   padding: 0;
   background: none;
   font-size: inherit;
+}
+
+.command {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 18px 0 !important;
+  padding: 10px 10px 10px 20px;
+  border-radius: 14px;
+  background: var(--ink-08);
+}
+
+.steps .command {
+  margin: 12px 0 !important;
+}
+
+.command pre {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  font-size: 0.9rem;
+  line-height: 1.7;
+}
+
+.command pre code {
+  padding: 0;
+  background: none;
+  font-size: inherit;
+}
+
+.steps .defs {
+  margin: 16px 0 0 !important;
 }
 
 .table-scroll {

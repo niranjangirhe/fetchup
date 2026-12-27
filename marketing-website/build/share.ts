@@ -20,6 +20,8 @@ const ALTS: Record<string, string> = {
   handoffs: 'Switch agents without starting over. A to-do passes from Claude Code, out of usage, to Codex, which carries on.',
   'get-more': 'Get the most out of your list. Two questions waiting under Needs you, and the keys that add a to-do from anywhere.',
   'online-list': 'One list on all your computers. An online database keeps the same list on a laptop and a desktop computer.',
+  'host-it-yourself': 'Open your list from anywhere. A small server on the internet shows the same list on a phone and in a browser.',
+  'without-the-app': 'Use it without the app. A command in a terminal opens the list in a browser.',
 }
 
 export const shareFile = (root: string, name: string) => resolve(root, `public/share/${name}.png`)

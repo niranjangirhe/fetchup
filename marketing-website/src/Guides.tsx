@@ -1,5 +1,5 @@
 import { useEffect, useState, type ComponentType } from 'react'
-import { ArtDevices, ArtFirst, ArtHabits, ArtRelay, ArtWrite } from './Art'
+import { ArtDevices, ArtFirst, ArtHabits, ArtHost, ArtRelay, ArtTerminal, ArtWrite } from './Art'
 import { Reveal } from './Reveal'
 import { Link } from './Link'
 import { GUIDES, guidePath, type GuideMeta } from './routes'
@@ -7,7 +7,9 @@ import { sections as firstToDo } from './guides/first-to-do'
 import { sections as getMore } from './guides/get-more'
 import { sections as goodToDos } from './guides/good-to-dos'
 import { sections as handoffs } from './guides/handoffs'
+import { sections as hostItYourself } from './guides/host-it-yourself'
 import { sections as onlineList } from './guides/online-list'
+import { sections as withoutTheApp } from './guides/without-the-app'
 import type { Section } from './guides/parts'
 
 const COVERS: Record<string, ComponentType> = {
@@ -16,6 +18,8 @@ const COVERS: Record<string, ComponentType> = {
   handoffs: ArtRelay,
   'get-more': ArtHabits,
   'online-list': ArtDevices,
+  'host-it-yourself': ArtHost,
+  'without-the-app': ArtTerminal,
 }
 
 const CONTENT: Record<string, Section[]> = {
@@ -24,6 +28,8 @@ const CONTENT: Record<string, Section[]> = {
   handoffs,
   'get-more': getMore,
   'online-list': onlineList,
+  'host-it-yourself': hostItYourself,
+  'without-the-app': withoutTheApp,
 }
 
 /** A guide as a card: its drawing, what it is about and how long it takes. */

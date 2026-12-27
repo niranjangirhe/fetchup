@@ -79,6 +79,28 @@ export const GUIDES: GuideMeta[] = [
     searchDescription:
       'Keep your list in an online database you own, so your Mac and your Windows PC, and the agents on them, share the same to-dos.',
   },
+  {
+    slug: 'host-it-yourself',
+    title: 'open your list from anywhere',
+    description:
+      'Put the web version on Render for free, or on any other host. Then use your list on your phone and in Claude on the web.',
+    kicker: 'host it yourself',
+    minutes: 7,
+    searchTitle: 'Host your AI to-do list on Render or your own server',
+    searchDescription:
+      'Host the web version of Fetchup on Render for free, or anywhere with Docker. Open your list on your phone and connect it to Claude on the web over MCP.',
+  },
+  {
+    slug: 'without-the-app',
+    title: 'use it without the app',
+    description:
+      'Build Fetchup from source on Linux or a Mac, use your list in the browser, and connect your agents and your own Postgres.',
+    kicker: 'for Linux and the terminal',
+    minutes: 4,
+    searchTitle: 'Run Fetchup on Linux or Mac without the app',
+    searchDescription:
+      'Build Fetchup from source on Linux or a Mac, open your list in the browser, connect Claude Code and Codex, and use your own Postgres database.',
+  },
 ]
 
 export const GUIDES_TITLE = 'Guides: plan and hand off work to AI agents'

@@ -307,6 +307,83 @@ export function ArtDevices() {
   )
 }
 
+/** Guide: host it yourself. A small server, and the list on a phone and in a browser. */
+export function ArtHost() {
+  return (
+    <Art>
+      <rect className="soft stroke" x="136" y="18" width="88" height="26" rx="8" />
+      <rect className="soft stroke" x="136" y="48" width="88" height="26" rx="8" />
+      <circle className="solid" cx="151" cy="31" r="3.5" />
+      <circle className="solid" cx="151" cy="61" r="3.5" />
+      <path d="M182 31h28M182 61h28" />
+      <Dots d="M128 48 C 98 50, 82 60, 76 80" head="M67 71 L 75.5 82 L 85 73" i={1} />
+      <Dots d="M232 48 C 256 50, 264 60, 268 76" head="M259 68 L 268.5 78 L 277 68" i={2} />
+
+      <rect className="paper heavy" x="46" y="90" width="60" height="98" rx="12" />
+      <path className="faint thick" d="M69 100h14" />
+      {[0, 1, 2].map((i) => (
+        <g key={i}>
+          <rect className="paper thin" x="57" y={114 + i * 20} width="10" height="10" rx="3" />
+          {i === 0 && <Tick d="M59 119.5l2.4 2.4 4.2-5" i={3} width={2} />}
+          <path className={i === 1 ? 'plan' : 'faint thick'} d={`M73 ${119 + i * 20}h${[20, 23, 14][i]}`} />
+        </g>
+      ))}
+
+      <rect className="paper heavy" x="190" y="86" width="150" height="102" rx="11" />
+      <path className="faint" d="M190 108h150" />
+      <circle className="faint-fill" cx="203" cy="97" r="3" />
+      <circle className="faint-fill" cx="213" cy="97" r="3" />
+      <path className="faint thick" d="M228 97h78" />
+      {[0, 1, 2].map((i) => (
+        <g key={i}>
+          <rect className="paper thin" x="206" y={120 + i * 21} width="10" height="10" rx="3" />
+          {i === 0 && <Tick d="M208 125.5l2.4 2.4 4.2-5" i={3} width={2} />}
+          <path className={i === 1 ? 'plan' : 'faint thick'} d={`M225 ${125 + i * 21}h${[70, 88, 52][i]}`} />
+        </g>
+      ))}
+
+      <text className="pen" x="180" y="213" textAnchor="middle">
+        anywhere
+      </text>
+    </Art>
+  )
+}
+
+/** Guide: without the app. A command in a terminal opens the list in the browser. */
+export function ArtTerminal() {
+  return (
+    <Art>
+      <rect className="paper heavy" x="18" y="44" width="146" height="104" rx="12" />
+      <path className="faint" d="M18 66h146" />
+      <circle className="faint-fill" cx="32" cy="55" r="3" />
+      <circle className="faint-fill" cx="42" cy="55" r="3" />
+      <circle className="faint-fill" cx="52" cy="55" r="3" />
+      <text className="mono" x="32" y="92">
+        $ todo open
+      </text>
+      <path className="faint thick" d="M33 110h68M33 126h42" />
+
+      <Dots d="M172 97h22" head="M189 88 L 199 97 L 189 106" i={1} />
+
+      <rect className="paper heavy" x="210" y="34" width="132" height="126" rx="12" />
+      <path className="faint" d="M210 56h132" />
+      <path className="faint thick" d="M226 45h70" />
+      {[0, 1, 2].map((i) => (
+        <g key={i} className="arrive" style={order(i + 1)}>
+          <rect className={i === 0 ? 'soft' : 'paper thin'} x="222" y={66 + i * 30} width="108" height="23" rx="7" />
+          <rect className="paper thin" x="230" y={72.5 + i * 30} width="10" height="10" rx="3" />
+          {i === 0 && <Tick d="M232 78l2.4 2.4 4.2-5" i={4} width={2} />}
+          <path className={i === 0 ? 'plan' : 'faint thick'} d={`M249 ${77.5 + i * 30}h${[64, 50, 58][i]}`} />
+        </g>
+      ))}
+
+      <text className="pen" x="180" y="194" textAnchor="middle">
+        no app needed
+      </text>
+    </Art>
+  )
+}
+
 /** For the page that isn't there. */
 export function ArtLost() {
   return (
