@@ -257,8 +257,12 @@ func Stop(ctx context.Context, home string) error {
 		return err
 	}
 	defer lock.Close()
-	if pid := readPID(dir); pid == 0 || !isPostgres(pid, dataDir(dir)) {
+	pid := readPID(dir)
+	if pid == 0 {
 		return nil
+	}
+	if !isPostgres(pid, dataDir(dir)) {
+		return stopOrphans(pid)
 	}
 	bins, err := Binaries()
 	if err != nil {
@@ -488,6 +492,9 @@ func (s *Server) watch() {
 // stopLeftover ends a Postgres still running in dir, and removes the pid
 // file of one that is gone. Without the check, a pid file from before a
 // reboot could name an unrelated program that got the same number.
+//
+// The pid file goes last: it is the only way to find the orphans of a
+// Postgres that is gone, so it must stay while there may be some.
 func stopLeftover(bins, dir string) error {
 	pid := readPID(dir)
 	if pid == 0 {
@@ -495,6 +502,9 @@ func stopLeftover(bins, dir string) error {
 	}
 	if isPostgres(pid, dataDir(dir)) {
 		return stopServer(bins, dir)
+	}
+	if err := stopOrphans(pid); err != nil {
+		return err
 	}
 	err := os.Remove(filepath.Join(dataDir(dir), "postmaster.pid"))
 	if errors.Is(err, os.ErrNotExist) {
@@ -504,8 +514,12 @@ func stopLeftover(bins, dir string) error {
 }
 
 func stopServer(bins, dir string) error {
-	if pid := readPID(dir); pid == 0 || !isPostgres(pid, dataDir(dir)) {
+	pid := readPID(dir)
+	if pid == 0 {
 		return nil
+	}
+	if !isPostgres(pid, dataDir(dir)) {
+		return stopOrphans(pid)
 	}
 	s := &Server{bins: bins, dir: dir}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)

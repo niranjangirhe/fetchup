@@ -22,4 +22,8 @@ func isPostgres(pid int, dataDir string) bool {
 // isAlive is a cheap check for a pid already known to be ours.
 func isAlive(pid int) bool { return unix.Kill(pid, 0) == nil }
 
+// stopOrphans has nothing to do here: the processes of a Postgres that was
+// killed notice it and end. See os_windows.go for the one that doesn't.
+func stopOrphans(int) error { return nil }
+
 func hideWindow(*exec.Cmd) {}
