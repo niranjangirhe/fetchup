@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
 	"github.com/niranjangirhe/fetchup/internal/auth"
 	"github.com/niranjangirhe/fetchup/internal/webui"
 )
@@ -33,6 +35,19 @@ func (opt Options) publicProblem(problem string) string {
 		return "the database can't be opened; the log of this server says why"
 	}
 	return problem
+}
+
+// icons are Fetchup's, for apps that show the server in a list. They fetch
+// them from the internet, so a server on the user's computer has none.
+func (opt Options) icons() []mcp.Icon {
+	if !opt.Online {
+		return nil
+	}
+	base := strings.TrimRight(opt.BaseURL, "/")
+	return []mcp.Icon{
+		{Source: base + "/favicon.png", MIMEType: "image/png", Sizes: []string{"256x256"}},
+		{Source: base + "/favicon.svg", MIMEType: "image/svg+xml", Sizes: []string{"any"}},
+	}
 }
 
 // onlineHeaders tells browsers to always use https, and search engines to
@@ -86,10 +101,15 @@ func addSignIn(mux *http.ServeMux, m *auth.Manager) {
 	})
 }
 
-// isPage reports whether path is a page of the viewer, not one of the files
-// that the sign-in page uses too. Those are the same for everyone.
+// isPage reports whether path is a page of the viewer, not one of its files.
+// Those are the same for everyone: the sign-in page uses some, and other
+// sites and apps ask for the icons.
 func isPage(path string) bool {
-	return path != "/theme.js" && path != "/favicon.svg" && !strings.HasPrefix(path, "/assets/")
+	switch path {
+	case "/theme.js", "/favicon.svg", "/favicon.ico", "/favicon.png":
+		return false
+	}
+	return !strings.HasPrefix(path, "/assets/")
 }
 
 func signInPage(w http.ResponseWriter, status int, next string, wrong bool) {

@@ -50,5 +50,8 @@ open(out, "wb").write(head + b"".join(images))
 PY
 
 cp "$src/icon-small.svg" "$root/apps/viewer/public/favicon.svg"
+# For what doesn't read SVG, or only looks for favicon.ico.
+cp "$windows/AppIcon.ico" "$root/apps/viewer/public/favicon.ico"
+cp "$work/256.png" "$root/apps/viewer/public/favicon.png"
 cp "$src/icon-small.svg" "$root/marketing-website/public/favicon.svg"
 echo "made the icons"

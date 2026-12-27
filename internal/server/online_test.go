@@ -13,6 +13,7 @@ import (
 	"github.com/niranjangirhe/fetchup/internal/pgtest"
 	"github.com/niranjangirhe/fetchup/internal/server"
 	"github.com/niranjangirhe/fetchup/internal/store"
+	"github.com/niranjangirhe/fetchup/internal/webui"
 )
 
 const onlineKey = "q3v+Zx/0123456789abcdefghijklmnopqrstuvwxyz="
@@ -126,13 +127,30 @@ func TestOnlineSignIn(t *testing.T) {
 	}
 }
 
+// Apps and icon services ask for the icon without signing in.
+func TestOnlineIcons(t *testing.T) {
+	if !webui.Built() {
+		t.Skip("viewer not built")
+	}
+	o := startOnline(t)
+	for path, kind := range map[string]string{"/favicon.ico": "image/x-icon", "/favicon.png": "image/png", "/favicon.svg": "image/svg+xml"} {
+		resp, _ := o.do("GET", path, nil, nil)
+		// Windows has another name for the first one.
+		got := strings.Replace(resp.Header.Get("Content-Type"), "vnd.microsoft.icon", "x-icon", 1)
+		if resp.StatusCode != http.StatusOK || got != kind {
+			t.Errorf("%s = %d %s", path, resp.StatusCode, got)
+		}
+	}
+}
+
 // Agents on the internet, such as Claude's connectors, name the website they
 // belong to. What lets them in is the key, and nothing else does.
 func TestOnlineAgents(t *testing.T) {
 	o := startOnline(t)
+	body := `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`
 	call := func(h map[string]string) (int, string) {
 		t.Helper()
-		req, err := http.NewRequest("POST", o.url+"/mcp", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`))
+		req, err := http.NewRequest("POST", o.url+"/mcp", strings.NewReader(body))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -171,6 +189,11 @@ func TestOnlineAgents(t *testing.T) {
 		if code, _ := call(h); code != http.StatusUnauthorized {
 			t.Errorf("%s, with the cookie = %d", name, code)
 		}
+	}
+
+	body = `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}`
+	if code, got := call(map[string]string{"Authorization": "Bearer " + onlineKey}); code != http.StatusOK || !strings.Contains(got, `"src":"https://list.example.com/favicon.png"`) {
+		t.Errorf("initialize = %d %s", code, got)
 	}
 }
 

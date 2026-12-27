@@ -69,7 +69,7 @@ func Handler(svc *core.Service, opt Options) (http.Handler, error) {
 		log = slog.New(slog.DiscardHandler)
 	}
 
-	mcpSrv := mcpserver.New(svc, opt.Version)
+	mcpSrv := mcpserver.New(svc, opt.Version, opt.icons()...)
 	mcpHandler := mcp.NewStreamableHTTPHandler(
 		func(*http.Request) *mcp.Server { return mcpSrv },
 		&mcp.StreamableHTTPOptions{
