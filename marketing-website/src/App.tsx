@@ -9,8 +9,9 @@ import { GUIDES, GUIDES_TITLE, HOME_TITLE, findGuide, guidePath } from './routes
 import { LICENSE_URL, REPO_URL } from './release'
 import { ThemeSwitch } from './Theme'
 
-export default function App() {
-  const path = usePath()
+/** `builtFor` is the page's path when the build draws it, where there is no address bar. */
+export default function App({ builtFor }: { builtFor?: string }) {
+  const path = usePath(builtFor)
   useScrollOnNavigate()
 
   const guide = path.startsWith('guides/') ? findGuide(path.slice(7).replace(/\/$/, '')) : undefined

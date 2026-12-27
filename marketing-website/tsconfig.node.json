@@ -19,5 +19,5 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["vite.config.ts", "src/routes.ts"]
+  "include": ["vite.config.ts", "build", "src/routes.ts"]
 }

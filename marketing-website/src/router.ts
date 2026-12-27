@@ -24,8 +24,9 @@ function subscribe(onChange: () => void) {
   }
 }
 
-export function usePath(): string {
-  return useSyncExternalStore(subscribe, currentPath)
+/** `builtFor` stands in for the address while the build draws the page. */
+export function usePath(builtFor?: string): string {
+  return useSyncExternalStore(subscribe, currentPath, () => builtFor ?? currentPath())
 }
 
 /** A site address for `to`: "" is home, "#download" a place on home, "guides/" a page. */
@@ -41,6 +42,7 @@ function scrollToHash(hash: string) {
 
 /** How many times a link has taken the visitor to another page. */
 let navigations = 0
+const countNavigations = () => navigations
 
 /**
  * After a link to another page, start at that page's top, or at the place the
@@ -48,7 +50,7 @@ let navigations = 0
  * where the visitor was.
  */
 export function useScrollOnNavigate() {
-  const count = useSyncExternalStore(subscribe, () => navigations)
+  const count = useSyncExternalStore(subscribe, countNavigations, countNavigations)
   useEffect(() => {
     // The first time, only a page opened at "#download" has somewhere to go.
     if (count > 0 || window.location.hash) scrollToHash(window.location.hash)

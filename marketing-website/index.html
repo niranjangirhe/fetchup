@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#fbf8f1" />
     <script>
-      // Pick the theme before the page is drawn, so it never flashes the wrong one.
+      // Pick the theme and the download before the page is drawn, so it never flashes the wrong one.
       ;(function () {
         var theme = null
         try {
@@ -18,6 +18,13 @@
         document.documentElement.dataset.theme = theme
         if (theme === 'dark') {
           document.querySelector('meta[name="theme-color"]').content = '#1e1d1b'
+        }
+        // The visitor's computer, for the right download button (Home.tsx).
+        var ua = navigator.userAgent
+        if (/Windows/i.test(ua)) {
+          document.documentElement.dataset.platform = 'windows'
+        } else if (/Macintosh|Mac OS X/i.test(ua) && !/iPhone|iPad|iPod/i.test(ua)) {
+          document.documentElement.dataset.platform = 'mac'
         }
       })()
     </script>

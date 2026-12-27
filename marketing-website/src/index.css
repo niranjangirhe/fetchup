@@ -307,6 +307,15 @@ main {
   stroke-linejoin: round;
 }
 
+.theme-switch .sun,
+:root[data-theme='dark'] .theme-switch .moon {
+  display: none;
+}
+
+:root[data-theme='dark'] .theme-switch .sun {
+  display: inline;
+}
+
 .wordmark {
   white-space: nowrap;
   display: inline-flex;
@@ -391,6 +400,15 @@ main {
   justify-content: center;
   gap: 12px;
   margin-bottom: 12px;
+}
+
+/* index.html sets data-platform to mac or windows, and leaves it out otherwise. */
+:root[data-platform='mac'] .not-on-mac,
+:root[data-platform='windows'] .not-on-windows,
+:root:not([data-platform]) .not-on-other,
+:root:not([data-platform='mac']) .only-on-mac,
+:root:not([data-platform='windows']) .only-on-windows {
+  display: none;
 }
 
 .btn {
@@ -535,7 +553,7 @@ main {
  * moves. With reduced motion none of this applies and the finished picture
  * shows straight away.
  */
-@media (prefers-reduced-motion: no-preference) {
+@media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
   .wait .bubble,
   .wait .list-open > *,
   .arrow.wait,
@@ -1141,9 +1159,10 @@ main {
 /*
  * .reveal marks something that rises into place the first time it is seen;
  * Reveal.tsx adds .in. Without motion nothing here applies and it is just
- * there. The drawings inside use .in too: ticks are drawn and parts arrive.
+ * there, and the same goes for visitors without JavaScript, who would never
+ * get .in. The drawings inside use .in too: ticks are drawn and parts arrive.
  */
-@media (prefers-reduced-motion: no-preference) {
+@media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
   .reveal {
     opacity: 0;
     transform: translateY(16px);

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
 /**
  * The stages of the story, and how long each lasts: before the first chat, first
@@ -8,7 +8,14 @@ const STAGE_MS = [700, 3300, 3300, 3700, 4000, 500]
 const FINISHED = 4
 const LEAVING = 5
 
-const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+const REDUCED = '(prefers-reduced-motion: reduce)'
+const reducedMotion = () => window.matchMedia(REDUCED).matches
+
+function onMotionChange(changed: () => void) {
+  const query = window.matchMedia(REDUCED)
+  query.addEventListener('change', changed)
+  return () => query.removeEventListener('change', changed)
+}
 
 /**
  * The whole product in one picture: a chat with one agent, the to-do it saves,
@@ -17,11 +24,14 @@ const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)'
  * because on phones the parts are stacked and may not all fit.
  */
 export function HeroPicture() {
-  const [stage, setStage] = useState(() => (reducedMotion() ? FINISHED : 0))
+  // The build can't know the visitor's setting, so it draws the moving version.
+  const still = useSyncExternalStore(onMotionChange, reducedMotion, () => false)
+  const [playing, setStage] = useState(0)
+  const stage = still ? FINISHED : playing
   const parts = useRef<(HTMLDivElement | null)[]>([])
 
   useEffect(() => {
-    if (reducedMotion()) return
+    if (still) return
     const mustBeVisible = stage === FINISHED ? parts.current[0] : parts.current[stage]
     let waited = false
     let visible = !mustBeVisible
@@ -44,7 +54,7 @@ export function HeroPicture() {
       clearTimeout(timer)
       observer.disconnect()
     }
-  }, [stage])
+  }, [stage, still])
 
   const part = (index: number) => ({
     ref: (node: HTMLDivElement | null) => {

@@ -29,12 +29,20 @@ The build is a static site, so `dist/` can be deployed to any static host.
 
 ## Pages
 
-The site is one React app with a few pages: the home page, `guides/`, and one page per guide (`guides/<slug>/`). GitHub Pages serves files, so the build writes a copy of `index.html` for each page with that page's own title, description and address, plus `404.html` and `sitemap.xml` (see `pages()` in `vite.config.ts`). Links between pages don't reload the site (`src/router.ts`, `src/Link.tsx`).
+The site is one React app with a few pages: the home page, `guides/`, and one page per guide (`guides/<slug>/`). GitHub Pages serves files, and many crawlers read them without running JavaScript. So the build writes an HTML file for each page with its full text and its own title, description, address and structured data, plus `404.html`, `sitemap.xml` and `llms.txt` (see `build/pages.ts`). In the browser, React takes over the text that is already there. Links between pages don't reload the site (`src/router.ts`, `src/Link.tsx`).
 
-To add a guide: add it to `GUIDES` in `src/routes.ts`, write its sections in `src/guides/<slug>.tsx`, and give it a drawing and its sections in `src/Guides.tsx`.
+To add a guide: add it to `GUIDES` in `src/routes.ts`, write its sections in `src/guides/<slug>.tsx`, and give it a drawing and its sections in `src/Guides.tsx`. The sitemap, the structured data and `llms.txt` pick it up from `GUIDES`.
+
+Because the build draws the pages before anyone visits:
+
+- A component's first render must not depend on the visitor (their system, theme or window). Put what differs in CSS, as the download buttons do with `data-platform` from `index.html`, or read it in an effect or with `useSyncExternalStore`.
+- `npm run dev` serves an empty page and draws it in the browser. To check the built pages, use `npm run build` and `npm run preview`, and look for React errors in the console.
+- The dates in the sitemap and the guides' structured data come from git, so the deploy workflow checks out the whole history. Without it the build leaves the dates out and warns.
 
 ## Structure
 
+- `build/pages.ts`: writes the pages, the sitemap and `llms.txt` after the build. `build/structured-data.ts` has the schema.org data, `build/llms.ts` the text of `llms.txt`, and `build/dates.ts` reads the pages' dates from git
+- `src/prerender.ts`: draws a page as HTML, for the build only
 - `src/App.tsx`: picks the page, and holds the header (sticky, with the theme switch) and the footer
 - `src/Home.tsx`: the home page's sections (hero, why, free and open source, what you can do with it, what's in a to-do, the app, one list on all your computers, up and running in five minutes, guides, questions, download)
 - `src/Guides.tsx`: the list of guides and the page a guide is shown on (contents on the side, reading progress, next guide)
@@ -52,5 +60,6 @@ To add a guide: add it to `GUIDES` in `src/routes.ts`, write its sections in `sr
 - `public/og-image.png`: 1200×630 social preview image
 - `public/appcast.xml`: Mac update feed, written by the release workflow: do not edit by hand
 - `public/favicon.svg`: logo / favicon
+- `public/robots.txt`: lets every crawler in and points to the sitemap
 
 The release workflow updates `public/appcast.xml` and redeploys the site on each new release, so the download buttons follow the latest version automatically.

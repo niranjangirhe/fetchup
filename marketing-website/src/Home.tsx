@@ -15,10 +15,8 @@ import {
   REPO_URL,
   VERSION,
   WINDOWS_DOWNLOAD_URL,
-  detectPlatform,
 } from './release'
 
-const platform = detectPlatform()
 const SHOT_BASE = `${import.meta.env.BASE_URL}screenshots/`
 
 export function Home() {
@@ -364,46 +362,39 @@ export function Home() {
   )
 }
 
-/** One button for the visitor's computer. Phones and Linux get both. */
+/**
+ * One button for the visitor's computer. Phones and Linux get both. The page
+ * holds every version, because it is built before anyone visits: index.html
+ * notes the computer in data-platform, and the stylesheet hides the rest.
+ */
 function HeroDownload() {
-  const other = platform === 'windows' ? 'mac' : 'windows'
   return (
     <div className="cta">
       <div className="cta-buttons">
-        {platform === 'other' ? (
-          <>
-            <DownloadButton os="mac" />
-            <DownloadButton os="windows" />
-          </>
-        ) : (
-          <>
-            <DownloadButton os={platform} />
-            <a className="btn btn-quiet" href={REPO_URL}>
-              View on GitHub
-            </a>
-          </>
-        )}
+        <DownloadButton os="mac" className="not-on-windows" />
+        <DownloadButton os="windows" className="not-on-mac" />
+        <a className="btn btn-quiet not-on-other" href={REPO_URL}>
+          View on GitHub
+        </a>
       </div>
       <p className="fine">
         Free and open source.
-        {platform !== 'other' && (
-          <>
-            {' '}
-            Also for{' '}
-            <a href={other === 'mac' ? MAC_DOWNLOAD_URL : WINDOWS_DOWNLOAD_URL}>
-              {other === 'mac' ? 'Mac' : 'Windows'}
-            </a>
-            .
-          </>
-        )}
+        <span className="only-on-windows">
+          {' '}
+          Also for <a href={MAC_DOWNLOAD_URL}>Mac</a>.
+        </span>
+        <span className="only-on-mac">
+          {' '}
+          Also for <a href={WINDOWS_DOWNLOAD_URL}>Windows</a>.
+        </span>
       </p>
     </div>
   )
 }
 
-function DownloadButton({ os }: { os: 'mac' | 'windows' }) {
+function DownloadButton({ os, className = '' }: { os: 'mac' | 'windows'; className?: string }) {
   return (
-    <a className="btn btn-primary" href={os === 'mac' ? MAC_DOWNLOAD_URL : WINDOWS_DOWNLOAD_URL}>
+    <a className={`btn btn-primary ${className}`} href={os === 'mac' ? MAC_DOWNLOAD_URL : WINDOWS_DOWNLOAD_URL}>
       {os === 'mac' ? <AppleIcon /> : <WindowsIcon />}
       <span>Download for {os === 'mac' ? 'Mac' : 'Windows'}</span>
     </a>
