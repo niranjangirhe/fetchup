@@ -1,31 +1,111 @@
 # Hosting the web version
 
-`todo online` runs the list in your browser from a server on the internet, so you can open it on a phone or while your computer is off. It is for one person: whoever has the access key can read and change the whole list.
+The web version is your list on a server on the internet. You can open it on a phone or any computer, also while your own is off, and connect agents that don't run on your computer, such as Claude on the web.
 
-The list has to be in an online Postgres, such as Neon. The server keeps nothing on its own disk.
+It is for one person. Whoever has the access key can read, change and delete the whole list.
 
-## Settings
+## Before you start
 
-All of them are environment variables.
+- **An online list.** The web version needs your list in an online Postgres, such as [Neon](https://neon.com) or Supabase. In the app, choose it in **Settings › Your List**; see [Where your list is kept](../README.md#where-your-list-is-kept). An empty database works too.
+- **Its address**, `postgres://user:password@host/name`. It holds the password, so keep it out of chats, issues and screenshots.
+- **A [Render](https://render.com) account.** Its free plan is enough. Another host works too: see [On another host](#on-another-host).
+
+To try it without risk, use a copy of your list first. On Neon that is a new branch, which has an address of its own.
+
+## Deploy on Render
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/niranjangirhe/fetchup)
+
+1. Click the button and sign in to Render.
+2. Paste the database address as `FETCHUP_DATABASE_URL`, and confirm. The first build takes a minute or two.
+3. Open the new service in Render's dashboard. Its page shows the public address, which ends in `.onrender.com`.
+4. On its **Environment** page, copy the value of `FETCHUP_KEY`. Render made it up for you. Save it in your password manager.
+5. Open the public address and sign in with that key. The browser stays signed in for 30 days.
+
+The server runs in Singapore. If your database is far from there, fork this repository, change `region` in [`render.yaml`](../render.yaml) and deploy your fork. A service can't move to another region later.
+
+### From a terminal
+
+The same with [Render's CLI](https://render.com/docs/cli) (on Windows: `winget install render.cli`):
+
+```sh
+render login
+render workspace set
+render blueprints create --repo https://github.com/niranjangirhe/fetchup --auto-sync=false
+```
+
+The last command only makes a plan. It names a file on your computer with an empty `value` for `FETCHUP_DATABASE_URL`, and the ID of the plan, `exs-…`. Put the address between the quotes, save the file, and deploy:
+
+```sh
+render blueprints approve exs-…
+```
+
+This also deletes the file. Go on with step 3 above.
+
+### What the free plan means
+
+- After 15 minutes without visitors the server sleeps. The next visit takes about a minute.
+- Render may restart it at any time. Nothing is lost, as the list is in your database.
+
+## Connect agents
+
+Agents use the public address with `/mcp` at the end, and the access key as a bearer token. On a computer with the Fetchup app you don't need this: setup has connected the agents there, and they would see every tool twice.
+
+**Claude on the web**
+
+1. Open [claude.ai/customize/connectors](https://claude.ai/customize/connectors) and choose **Add › Add custom connector**.
+2. Enter `https://<your-service>.onrender.com/mcp`.
+3. As the sign-in method choose **API key**, paste the access key, and set **Send as** to **Authorization: Bearer**.
+4. Add it, then click **Connect**.
+
+**Claude Code**
+
+```sh
+claude mcp add --transport http --scope user fetchup https://<your-service>.onrender.com/mcp --header "Authorization: Bearer <your key>"
+```
+
+**Codex**: put the key in an environment variable `FETCHUP_KEY`, and this in `config.toml`:
+
+```toml
+[mcp_servers.fetchup]
+url = "https://<your-service>.onrender.com/mcp"
+bearer_token_env_var = "FETCHUP_KEY"
+```
+
+**ChatGPT** can't connect at the moment. For its own connectors it offers OAuth or no sign-in, and Fetchup has neither.
+
+## Later
+
+**Update it.** Pushes and new releases don't change your server. Update the apps on your computers first, then choose **Manual Deploy** on the service's page, or run `render deploys create <service-id>`.
+
+The server and the apps share one database, so they have to agree on how the list is stored. The server never upgrades a list by itself, because that would lock out apps that are older. If the two don't match, it says that it can't open the database.
+
+**Change the access key.** Edit `FETCHUP_KEY` on the **Environment** page and choose **Save and deploy**. Every browser is signed out, and agents need the new key.
+
+**Change the database password.** Put the new address in `FETCHUP_DATABASE_URL` in the same way, and in **Settings › Your List** in the app on each computer.
+
+**Stop using it.** Delete the service in its settings on Render. Your list stays in your database.
+
+## If something doesn't work
+
+| What you see | What to do |
+|---|---|
+| The page takes a minute to load, or an agent can't connect the first time | The server was asleep. Open the page, wait for the list, then try again. |
+| "Fetchup can't open your list" or "Can't reach your list" | The **Logs** page on Render says why. Most often the database password has changed, or the app on your computer has another version. |
+| The deploy fails, or the server stops right away | The log names the setting that is missing or wrong. |
+| "That isn't the access key" | Copy `FETCHUP_KEY` again, all of it. |
+| Claude says that the key or the address may be wrong | The address must end in `/mcp`. Then check the key and **Send as**. |
+
+## On another host
+
+Any host that runs a container and puts HTTPS in front of it will do. Build the [`Dockerfile`](../Dockerfile), or run `todo online`. Without HTTPS browsers don't keep the sign-in. The server writes nothing to its disk, and `/health` answers without waking the database.
+
+The settings are environment variables:
 
 | Name | Needed | What it is |
 |---|---|---|
-| `FETCHUP_KEY` | yes | The access key: random text of at least 32 characters. You sign in with it, and agents send it as their bearer token to `/mcp`. Changing it signs every browser out. |
-| `FETCHUP_DATABASE_URL` | yes | `postgres://user:password@host/name` |
-| `FETCHUP_USER_NAME` | no | The name on changes you make there. Default: `me` |
-| `FETCHUP_URL` | no | The public address. On Render it is known without this. |
-| `PORT` | no | Default: 47821. Render sets it. |
-
-The server speaks plain HTTP and expects the host to add HTTPS in front of it, as Render does. Without HTTPS browsers don't keep the sign-in.
-
-## On Render
-
-[`render.yaml`](../render.yaml) describes the service, on the free plan. In the Render dashboard choose **New › Blueprint**, pick the repository and paste the database address when it asks. After the first deploy, copy `FETCHUP_KEY` from the service's **Environment** page into your password manager and sign in with it.
-
-- The region is Singapore. Change it in `render.yaml` before the first deploy if your database is elsewhere.
-- A free service sleeps after 15 minutes without visitors. The next visit takes about a minute.
-- Pushing doesn't deploy. Use **Manual Deploy** in the dashboard or `render deploys create`.
-
-## Versions
-
-The hosted server and the apps on your computers share one database, so they need the same database version. The hosted server never upgrades a list. If the app on your computer has upgraded it, or hasn't yet, the page says that it can't open the database and the log says which side is older. Update your computers first, then deploy.
+| `FETCHUP_DATABASE_URL` | yes | The address of the database |
+| `FETCHUP_KEY` | yes | The access key: random text of at least 32 characters |
+| `FETCHUP_URL` | no | The public address. Agents get the icon from there. On Render it is known without this. |
+| `FETCHUP_USER_NAME` | no | The name on changes you make on the page. Default: `me` |
+| `PORT` | no | Default: 47821. Many hosts set it. |

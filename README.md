@@ -34,7 +34,7 @@ todo open         # opens your list in the browser
 
 If `todo` isn't found, add `~/.local/bin` to your `PATH`.
 
-- **It runs on your computer only.** To use one list on several computers, see [Where your list is kept](#where-your-list-is-kept). To open it from a phone or any browser, [host the web version](docs/HOSTING.md) yourself.
+- **It runs on your computer only.** To use one list on several computers, see [Where your list is kept](#where-your-list-is-kept). To open it from a phone, see [Open it from anywhere](#open-it-from-anywhere).
 - **The server doesn't start at login.** It starts when you run `todo open` or when an agent needs it. `todo server stop` stops it.
 - **It doesn't update itself.** Run `git pull` and `make install` again, then `todo open`.
 - **What only the apps have:** the menu bar or tray panel, Quick Add from anywhere, and desktop notifications.
@@ -130,6 +130,7 @@ Out of usage halfway through? Ask your agent for a handoff. It writes down what'
 
 - **Mac and Windows apps**: native windows, a menu bar or tray panel, Quick Add (⌃⌥Space on Mac, Win+Alt+N on Windows) and notifications.
 - **Web page**: `todo open` shows the same list in your browser, with a command palette (⌘K or Ctrl+K).
+- **From anywhere**: [host the web version](#open-it-from-anywhere) to use the list on your phone and in Claude on the web.
 - **MCP server**: the tools agents use are `create_item`, `list_items`, `get_item`, `pull_item`, `update_item`, `update_context`, `add_progress`, `ask_question`, `answer_question`, `complete_item` and `list_projects`. Setup adds it to the agents above, with a short [guide](internal/agents/skill/SKILL.md) that teaches them to use the list well. In another MCP client, add a server that runs `todo mcp --agent <name>`.
 - **Terminal**: `todo add "Title" --summary "…"`, `todo status`, `todo setup all` and more; `todo help` lists them.
 - **REST API**: at `/api/v1` on the local server, with the access token from `config.toml`.
@@ -168,6 +169,18 @@ About an online list:
 - On Supabase, live changes need the Session pooler address (port 5432), not the transaction pooler (port 6543).
 - Anyone with the address can read and change the whole list, so this is for one person's devices.
 - The address, with its password, is kept in `config.toml` in the data folder, readable only by you. It is never shown again, logged or sent to the web page.
+
+### Open it from anywhere
+
+You can put the web page on a server of your own and open your list on a phone or any computer, also while yours is off. Agents that don't run on your computer, such as Claude on the web, can use it there too.
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/niranjangirhe/fetchup)
+
+1. Keep your list online: see [above](#where-your-list-is-kept).
+2. Click the button, sign in to [Render](https://render.com) and paste the address of your database. The free plan is enough; the server then sleeps when unused and takes about a minute to wake up.
+3. Copy the access key, `FETCHUP_KEY`, from the service's **Environment** page on Render, and sign in with it at the address Render shows.
+
+Whoever has that key can read and change the whole list. The [hosting guide](docs/HOSTING.md) has the details: connecting Claude and other agents, updates, changing the key, other hosts, and what to do when something doesn't work.
 
 ### Uninstalling the Mac app
 
