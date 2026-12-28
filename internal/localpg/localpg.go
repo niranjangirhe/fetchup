@@ -237,6 +237,7 @@ func (s *Server) Close() error {
 		close(s.stop)
 		<-s.done
 		err = stopServer(s.bins, s.dir)
+		s.removeOutputs(2 * time.Second)
 		s.lock.Close()
 	})
 	return err
@@ -374,19 +375,39 @@ func (s *Server) init(ctx context.Context) error {
 // unfinished is how the names of databases that are being made begin.
 const unfinished = "data.new"
 
-// removeLeftovers deletes databases that weren't finished, and what Postgres's
-// programs said: on Windows, run can't delete the file while the Postgres that
-// pg_ctl started has it open. What is still in use is left for the next start.
+// removeOutputs deletes what pg_ctl said: on Windows, run can't do that while
+// the Postgres that pg_ctl started has the file open. That one ends a moment
+// after pg_ctl says that it stopped, so this waits a while. What is still in
+// use then is left for the next start.
+func (s *Server) removeOutputs(wait time.Duration) {
+	for end := time.Now().Add(wait); ; time.Sleep(20 * time.Millisecond) {
+		entries, err := os.ReadDir(s.dir)
+		if err != nil {
+			return
+		}
+		left := false
+		for _, e := range entries {
+			if strings.HasPrefix(e.Name(), "pg_ctl-") && strings.HasSuffix(e.Name(), ".out") {
+				err := os.Remove(filepath.Join(s.dir, e.Name()))
+				left = left || err != nil && !errors.Is(err, os.ErrNotExist)
+			}
+		}
+		if !left || time.Now().After(end) {
+			return
+		}
+	}
+}
+
+// removeLeftovers deletes databases that weren't finished, and what pg_ctl
+// said. What is still in use is left for the next start.
 func (s *Server) removeLeftovers() {
+	s.removeOutputs(0)
 	entries, err := os.ReadDir(s.dir)
 	if err != nil {
 		return
 	}
 	for _, e := range entries {
 		name := filepath.Join(s.dir, e.Name())
-		if strings.HasPrefix(e.Name(), "pg_ctl-") && strings.HasSuffix(e.Name(), ".out") {
-			_ = os.Remove(name)
-		}
 		if !strings.HasPrefix(e.Name(), unfinished) {
 			continue
 		}
@@ -524,11 +545,13 @@ func stopServer(bins, dir string) error {
 	s := &Server{bins: bins, dir: dir}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	if err := s.run(ctx, "pg_ctl", "stop", "-D", dataDir(dir), "-m", "fast", "-w", "-t", "10", "-s"); err == nil {
+	// pg_ctl also fails if Postgres stopped by itself just before it looked.
+	stopped := func() bool { return readPID(dir) != pid || !isPostgres(pid, dataDir(dir)) }
+	if err := s.run(ctx, "pg_ctl", "stop", "-D", dataDir(dir), "-m", "fast", "-w", "-t", "10", "-s"); err == nil || stopped() {
 		return nil
 	}
 	// Safe too: the next start replays the write-ahead log.
-	if err := s.run(ctx, "pg_ctl", "stop", "-D", dataDir(dir), "-m", "immediate", "-w", "-t", "5", "-s"); err != nil {
+	if err := s.run(ctx, "pg_ctl", "stop", "-D", dataDir(dir), "-m", "immediate", "-w", "-t", "5", "-s"); err != nil && !stopped() {
 		return fmt.Errorf("stop the local database: %w", err)
 	}
 	return nil

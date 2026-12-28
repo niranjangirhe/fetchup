@@ -111,7 +111,19 @@ func TestListOnAWebServer(t *testing.T) {
 			t.Fatal("the change on the web server doesn't get here")
 		}
 	}
+	// The first answers may still come from the web server itself. Without a
+	// connection only the copy can answer, once it is complete.
+	cfg, err := config.Load(p.home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	(&computer{program: p, cfg: cfg}).synced()
 	line.SetOff(true)
+	for end := time.Now().Add(30 * time.Second); !here("one"); time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("the copy doesn't take over")
+		}
+	}
 	add("without a connection")
 	_, ok := p.run("", "server", "stop")
 	p.must(ok, "stop", nil)
@@ -143,8 +155,7 @@ func TestListOnAWebServer(t *testing.T) {
 	p.must(a.OK && a.Items == 0, "from an empty database", a)
 
 	// Without the copy, everything is handed on to the web server.
-	cfg, err := config.Load(p.home)
-	if err != nil {
+	if cfg, err = config.Load(p.home); err != nil {
 		t.Fatal(err)
 	}
 	cfg.Sync = "off"

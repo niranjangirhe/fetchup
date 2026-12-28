@@ -307,6 +307,28 @@ func TestKilledWhileCreating(t *testing.T) {
 	}
 }
 
+// Postgres may stop for another reason while it is being stopped. Then there
+// is nothing left to do, which isn't an error.
+func TestStopsByItselfMeanwhile(t *testing.T) {
+	home := newHome(t)
+	data := filepath.Join(localpg.Dir(home), "data")
+	for wait := time.Duration(0); wait <= 120*time.Millisecond; wait += 4 * time.Millisecond {
+		s := start(t, home)
+		other := exec.Command(filepath.Join(pgtest.Binaries(t), "bin", "pg_ctl"), "stop", "-D", data, "-m", "fast", "-W", "-s")
+		if err := other.Start(); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(wait)
+		if err := s.Close(); err != nil {
+			t.Errorf("%v later: %v", wait, err)
+		}
+		_ = other.Wait() // it may fail: Close was faster
+	}
+	if left, _ := filepath.Glob(filepath.Join(localpg.Dir(home), "*.out")); len(left) > 0 {
+		t.Errorf("left behind: %v", left)
+	}
+}
+
 // A server that is killed while it starts Postgres leaves a Postgres that
 // goes on starting. At first nothing shows that it is there, and the two get
 // in each other's way.
