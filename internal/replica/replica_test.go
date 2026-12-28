@@ -58,8 +58,7 @@ func newDevice(t *testing.T, online string) *device {
 		if err != nil {
 			t.Fatal(err)
 		}
-		d.line = testutil.StartProxy(t, web.Host)
-		d.line.Commit = []byte("/list/changes/send")
+		d.line = testutil.StartProxyTo(t, web.Host, "/list/changes/send")
 		d.online = "http://:" + webKey + "@" + d.line.Address
 	} else {
 		d.line = testutil.StartProxy(t, u.Host)

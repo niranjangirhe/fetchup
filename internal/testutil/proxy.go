@@ -23,7 +23,7 @@ type Proxy struct {
 	// gets it, AfterCommit before the client hears that it worked. Each is
 	// how many more times to do so.
 	BeforeCommit, AfterCommit atomic.Int32
-	Commit                    []byte // what a commit looks like; default: Postgres's
+	commit                    []byte // what a commit looks like
 
 	silent atomic.Bool
 	mu     sync.Mutex
@@ -32,12 +32,16 @@ type Proxy struct {
 }
 
 // StartProxy listens on a port of its own until the test ends.
-func StartProxy(t *testing.T, to string) *Proxy {
+func StartProxy(t *testing.T, to string) *Proxy { return StartProxyTo(t, to, "commit\x00") }
+
+// StartProxyTo is StartProxy to something else than Postgres. commit is what
+// asks it to save something.
+func StartProxyTo(t *testing.T, to, commit string) *Proxy {
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := &Proxy{Address: l.Addr().String(), open: map[net.Conn]bool{}}
+	p := &Proxy{Address: l.Addr().String(), open: map[net.Conn]bool{}, commit: []byte(commit)}
 	t.Cleanup(func() { l.Close(); p.SetOff(true) })
 	go func() {
 		for {
@@ -111,13 +115,10 @@ func (p *Proxy) serve(client net.Conn, to string) {
 		p.pass(client, db, func(b []byte) { p.Received.Add(int64(len(b))) })
 		client.Close()
 	}()
-	count, commit := (&counter{queries: &p.Queries}).read, p.Commit
-	if commit == nil {
-		commit = []byte("commit\x00")
-	}
+	count := (&counter{queries: &p.Queries}).read
 	p.pass(db, client, func(b []byte) {
 		count(b)
-		if !bytes.Contains(b, commit) {
+		if !bytes.Contains(b, p.commit) {
 			return
 		}
 		if p.BeforeCommit.Load() > 0 {
