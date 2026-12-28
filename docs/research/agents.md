@@ -9,6 +9,19 @@ Checked by hand on macOS, 2026-12-20. `todo setup <agent>` writes these entries;
 - **Check:** `claude mcp get todo-for-ai` shows `Status: ✔ Connected`.
 - **Verified:** yes. Saving and pulling items works (this project's own items are tracked this way).
 
+## Claude Chat (the Claude desktop app, 20.5529 on Windows, 2026-12-28)
+
+Agent id `claude-desktop`. It has its own list of local servers, apart from Claude Code's.
+
+- **Where on macOS:** `~/Library/Application Support/Claude/claude_desktop_config.json`, from [the MCP docs](https://modelcontextprotocol.io/docs/develop/connect-local-servers). Not tried on a Mac yet.
+- **Where on Windows:** the docs say `%APPDATA%\Claude\`, but the app moved its data to `%LOCALAPPDATA%\Claude-Data\claude_<publisher>\` (here on 2026-10-18, by its log). The old file can stay behind, and Claude doesn't read it. Before the move, the packaged app had a private copy in `%LOCALAPPDATA%\Packages\Claude_<publisher>\LocalCache\Roaming\Claude\`. We look in that order: new folder, private copy, documented place. We found no documentation of the move, so look here first if setup says "connected" and Claude disagrees.
+- **Installed or not:** by the app's package folder on Windows and `Claude.app` on macOS. The data folder stays after an uninstall.
+- **Format:** `mcpServers`, as for Antigravity. The same file holds the app's preferences, and Claude rewrites it while it runs. An entry we added while Claude was open was still there after its next write (Windows, 2026-12-28).
+- **Restart:** the app has to be quit, on Windows from its icon next to the clock.
+- **Both set up:** Claude's Code tab also gets the servers from this file. By its log of 2026-12-27, a server that `~/.claude.json` has under the same name was left out, so `fetchup` shouldn't appear twice there.
+- **No guide:** Chat doesn't read skills from a folder on the computer. It has the instructions that our server sends.
+- The chat on claude.ai and on phones can't reach a local server. It needs the hosted one ([HOSTING.md](../HOSTING.md)).
+
 ## Codex (`codex-cli` 0.142)
 
 - **Where:** `~/.codex/config.toml`, or `$CODEX_HOME/config.toml`.

@@ -30,8 +30,13 @@ const (
 )
 
 // skillDir is where agent id looks for our skill. Codex and both
-// Antigravity apps share ~/.agents/skills.
+// Antigravity apps share ~/.agents/skills. "" for Claude Chat: its skills
+// belong to the user's Claude account, so it only has the instructions that
+// our MCP server sends.
 func (e Env) skillDir(id string) string {
+	if id == ClaudeChat {
+		return ""
+	}
 	base := filepath.Join(e.HomeDir, ".agents")
 	if id == ClaudeCode {
 		base = filepath.Join(e.HomeDir, ".claude")
@@ -49,6 +54,7 @@ const (
 	skillCurrent
 	skillOutdated // ours, from another version
 	skillTheirs   // changed by the user, or not from us
+	skillNone     // this agent reads no skills from a folder
 )
 
 func skillHash(s string) string {
@@ -57,7 +63,11 @@ func skillHash(s string) string {
 }
 
 func (e Env) skillState(id string) (skillState, error) {
-	return readSkillState(e.skillDir(id), skillMark)
+	dir := e.skillDir(id)
+	if dir == "" {
+		return skillNone, nil
+	}
+	return readSkillState(dir, skillMark)
 }
 
 func readSkillState(dir, markName string) (skillState, error) {
@@ -84,7 +94,7 @@ func readSkillState(dir, markName string) (skillState, error) {
 // user's own. It reports whether anything changed.
 func (e Env) installSkill(id string) (bool, error) {
 	st, err := e.skillState(id)
-	if err != nil || st == skillCurrent || st == skillTheirs {
+	if err != nil || (st != skillMissing && st != skillOutdated) {
 		return false, err
 	}
 	return true, writeSkill(e.skillDir(id))

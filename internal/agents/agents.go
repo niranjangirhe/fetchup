@@ -1,5 +1,5 @@
 // Package agents adds, checks and removes the `todo mcp` bridge in each
-// agent's own MCP config: Claude Code, Codex and Antigravity.
+// agent's own MCP config: Claude Code, Claude Chat, Codex and Antigravity.
 //
 // Edits are merge-only: only our one entry ("fetchup") changes, every
 // write is atomic, and the first time a file is changed a backup is kept
@@ -18,6 +18,9 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"time"
+
+	"github.com/niranjangirhe/fetchup/internal/config"
 )
 
 // ServerName is the name of our entry in every agent's config.
@@ -34,19 +37,22 @@ const BackupSuffix = ".fetchup.bak"
 // Agent IDs.
 const (
 	ClaudeCode     = "claude-code"
+	ClaudeChat     = "claude-desktop" // the chat of the Claude desktop app
 	Codex          = "codex"
 	Antigravity    = "antigravity"
 	AntigravityIDE = "antigravity-ide"
 )
 
 // IDs lists the supported agents in display order.
-var IDs = []string{ClaudeCode, Codex, Antigravity, AntigravityIDE}
+var IDs = []string{ClaudeCode, ClaudeChat, Codex, Antigravity, AntigravityIDE}
 
 // DisplayName is the agent's name for people.
 func DisplayName(id string) string {
 	switch id {
 	case ClaudeCode:
 		return "Claude Code"
+	case ClaudeChat:
+		return "Claude Chat"
 	case Codex:
 		return "Codex"
 	case Antigravity:
@@ -60,6 +66,7 @@ func DisplayName(id string) string {
 // Env is where to look. Zero fields get defaults from the real system; tests
 // set them to temp folders and fakes.
 type Env struct {
+	OS       string                                            // as runtime.GOOS; only Claude Chat's paths look at it
 	HomeDir  string                                            // user's home folder
 	AppDirs  []string                                          // where .app bundles are installed
 	Getenv   func(string) string                               // environment
@@ -77,6 +84,9 @@ func Default() (Env, error) {
 }
 
 func (e Env) withDefaults() Env {
+	if e.OS == "" {
+		e.OS = runtime.GOOS
+	}
 	if e.AppDirs == nil {
 		e.AppDirs = defaultAppDirs(e.HomeDir)
 	}
@@ -226,6 +236,10 @@ func (e Env) Status(id string) (Status, error) {
 		st.ConfigPath = e.claudeConfig()
 		st.Installed = e.claudeInstalled()
 		cur, err = readJSONEntry(st.ConfigPath)
+	case ClaudeChat:
+		st.ConfigPath = e.claudeChatConfig()
+		st.Installed = e.claudeChatInstalled()
+		cur, err = readJSONEntry(st.ConfigPath)
 	case Codex:
 		st.ConfigPath = e.codexConfig()
 		st.Installed = e.codexInstalled()
@@ -321,7 +335,7 @@ func (e Env) Setup(id, todoPath string, force bool) (changed bool, err error) {
 		return true, writeJSONEntry(st.ConfigPath, &want, true)
 	case Codex:
 		return true, writeCodexEntry(st.ConfigPath, &want)
-	case Antigravity:
+	case Antigravity, ClaudeChat:
 		return true, writeJSONEntry(st.ConfigPath, &want, false)
 	}
 	return false, fmt.Errorf("%q: %w", id, ErrUnknown)
@@ -361,6 +375,8 @@ func (e Env) removeEntry(id string) (changed bool, err error) {
 			return true, nil
 		}
 		return true, writeJSONEntry(st.ConfigPath, nil, true)
+	case ClaudeChat:
+		return true, writeJSONEntry(st.ConfigPath, nil, false)
 	case Codex:
 		return true, writeCodexEntry(st.ConfigPath, nil)
 	case Antigravity:
@@ -425,6 +441,86 @@ func (e Env) claudeCLIAdd(claude string, replace bool, want entry) error {
 		return fmt.Errorf("claude mcp add: %v: %s", err, strings.TrimSpace(string(out)))
 	}
 	return nil
+}
+
+// claudeChatFile holds the local servers of the Claude desktop app, next to
+// the app's own preferences.
+const claudeChatFile = "claude_desktop_config.json"
+
+// claudeChatConfig is the settings file that the Claude desktop app reads.
+//
+// On Windows it has had three places, and an old one can still have a file
+// that Claude no longer reads (docs/research/agents.md):
+//   - %LOCALAPPDATA%\Claude-Data\claude_<publisher>: since October 2026.
+//   - The app package's private copy of %APPDATA%\Claude: before that, for the
+//     packaged app. It hides the file in the real %APPDATA%\Claude.
+//   - %APPDATA%\Claude: the older installer, and Anthropic's documentation.
+func (e Env) claudeChatConfig() string {
+	switch e.OS {
+	case "darwin":
+		return filepath.Join(e.HomeDir, "Library", "Application Support", "Claude", claudeChatFile)
+	case "windows":
+		if dir := newestDir(filepath.Join(e.localAppData(), "Claude-Data", "claude_*")); dir != "" {
+			return filepath.Join(dir, claudeChatFile)
+		}
+		roaming := e.Getenv("APPDATA")
+		if roaming == "" {
+			roaming = filepath.Join(e.HomeDir, "AppData", "Roaming")
+		}
+		plain := filepath.Join(roaming, "Claude", claudeChatFile)
+		if dir := newestDir(filepath.Join(e.claudePackages(), "LocalCache", "Roaming", "Claude")); dir != "" {
+			// Until Claude has a private file it reads the plain one. A private
+			// one made by us would hide the servers in there.
+			if private := filepath.Join(dir, claudeChatFile); e.exists(private) || !e.exists(plain) {
+				return private
+			}
+		}
+		return plain
+	}
+	base := e.Getenv("XDG_CONFIG_HOME")
+	if base == "" {
+		base = filepath.Join(e.HomeDir, ".config")
+	}
+	return filepath.Join(base, "Claude", claudeChatFile)
+}
+
+// claudeChatInstalled doesn't go by the settings folder where it can: that
+// one stays when Claude is uninstalled, and other programs make it.
+func (e Env) claudeChatInstalled() bool {
+	switch e.OS {
+	case "darwin":
+		return e.appInstalled("Claude.app")
+	case "windows":
+		return newestDir(e.claudePackages()) != "" ||
+			e.exists(filepath.Join(e.localAppData(), "AnthropicClaude", "claude.exe")) // the older installer
+	}
+	return e.exists(filepath.Dir(e.claudeChatConfig()))
+}
+
+// claudePackages matches the folder Windows keeps for the packaged Claude
+// app while it is installed.
+func (e Env) claudePackages() string {
+	return filepath.Join(e.localAppData(), "Packages", "Claude_*")
+}
+
+func (e Env) localAppData() string {
+	if d := e.Getenv("LOCALAPPDATA"); d != "" {
+		return d
+	}
+	return filepath.Join(e.HomeDir, "AppData", "Local")
+}
+
+// newestDir returns the folder matching pattern that changed last, or "".
+func newestDir(pattern string) string {
+	found, _ := filepath.Glob(pattern)
+	var newest string
+	var when time.Time
+	for _, p := range found {
+		if st, err := os.Stat(p); err == nil && st.IsDir() && (newest == "" || st.ModTime().After(when)) {
+			newest, when = p, st.ModTime()
+		}
+	}
+	return newest
 }
 
 func (e Env) codexConfig() string {
@@ -562,5 +658,5 @@ func writeFileAtomic(path string, data []byte) error {
 	if err := tmp.Close(); err != nil {
 		return err
 	}
-	return os.Rename(tmp.Name(), path)
+	return config.Replace(tmp.Name(), path) // the agent may be reading it
 }

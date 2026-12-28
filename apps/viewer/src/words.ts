@@ -53,7 +53,7 @@ export function tryItOut(agents?: string[]): string {
   const where = agents ? anyOf(agents) : 'an agent such as Claude Code or Codex'
   return `Paste this prompt into a new chat in ${where}. Your first to-do then appears here by itself.`
 }
-export const tryItOutHint = 'If the agent was open before you connected it, restart it first.'
+export const tryItOutHint = 'If the agent was open before you connected it, quit it and open it again first. Closing its window may not be enough.'
 
 /** What the server needs as the final note when a person ticks an item off. */
 export const DONE_NOTE = 'Marked as done by the user.'
@@ -61,7 +61,7 @@ export const DONE_NOTE = 'Marked as done by the user.'
 const friendly: Record<string, string> = {
   'claude-code': 'Claude Code',
   claude: 'Claude',
-  'claude-desktop': 'Claude',
+  'claude-desktop': 'Claude Chat',
   codex: 'Codex',
   antigravity: 'Antigravity',
   'antigravity-ide': 'Antigravity IDE',

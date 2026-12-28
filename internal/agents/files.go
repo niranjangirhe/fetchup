@@ -13,8 +13,8 @@ import (
 	"github.com/BurntSushi/toml"
 )
 
-// --- JSON configs: Claude Code (~/.claude.json) and Antigravity ---
-// Both keep servers under a top-level "mcpServers" object.
+// --- JSON configs: Claude Code (~/.claude.json), Claude Chat, Antigravity ---
+// All keep servers under a top-level "mcpServers" object.
 
 type jsonEntry struct {
 	Command string   `json:"command"`

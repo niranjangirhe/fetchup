@@ -21,6 +21,8 @@ func (e Env) Rename(id string) (changed bool, err error) {
 	switch id {
 	case ClaudeCode:
 		changed, err = e.renameClaude()
+	case ClaudeChat:
+		changed, err = renameJSONEntry(e.claudeChatConfig())
 	case Codex:
 		changed, err = renameCodexEntry(e.codexConfig())
 	case Antigravity, AntigravityIDE:
@@ -124,6 +126,9 @@ func renameCodexEntry(path string) (bool, error) {
 // renameSkill puts this version's guide in the place of one we installed
 // under the old name. One the user changed stays as it is.
 func (e Env) renameSkill(id string) (bool, error) {
+	if e.skillDir(id) == "" {
+		return false, nil
+	}
 	dir := filepath.Join(filepath.Dir(e.skillDir(id)), oldName)
 	st, err := readSkillState(dir, oldSkillMark)
 	if err != nil || (st != skillCurrent && st != skillOutdated) {

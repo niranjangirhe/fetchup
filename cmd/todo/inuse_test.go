@@ -13,6 +13,7 @@ func TestBridgeAgent(t *testing.T) {
 	}{
 		{"todo.exe mcp --agent claude-code", "Claude Code", true},
 		{"todo.exe mcp --agent=codex", "Codex", true},
+		{"todo.exe mcp --agent claude-desktop", "Claude Chat", true},
 		{"todo.exe mcp -agent my-agent", "my-agent", true},
 		{"todo.exe mcp", "an agent", true},
 		{"todo.exe mcp --agent", "an agent", true},
