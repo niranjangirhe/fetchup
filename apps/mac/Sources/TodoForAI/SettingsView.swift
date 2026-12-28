@@ -98,7 +98,14 @@ private struct AdvancedSettings: View {
     @Environment(AppState.self) private var state
     @State private var showUninstall = false
     @State private var showCopy = false
+    @State private var copiedVersion = false
     @State private var checksDaily = Updater.shared.checksAutomatically
+
+    /// With what a test version has after the number, which the bundle's own
+    /// version leaves out.
+    private var version: String? {
+        state.status?.version ?? Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+    }
 
     private let license = Bundle.main.url(forResource: "LICENSE", withExtension: "txt")
     private let notices = Bundle.main.url(forResource: "THIRD-PARTY-NOTICES", withExtension: "txt")
@@ -106,6 +113,14 @@ private struct AdvancedSettings: View {
     var body: some View {
         Form {
             Section {
+                SettingRow(title: "Version", text: "Fetchup \(version ?? "?")") {
+                    Button(copiedVersion ? "Copied" : "Copy") {
+                        NSPasteboard.general.clearContents()
+                        copiedVersion = NSPasteboard.general.setString("Fetchup \(version ?? "?") for Mac", forType: .string)
+                    }
+                    .disabled(version == nil)
+                    .accessibilityLabel(copiedVersion ? "Copied" : "Copy the version")
+                }
                 SettingRow(title: "Server", text: state.statusLine + (state.status?.running == true ? ". It connects your AI apps to your list." : "")) {
                     if state.status?.running == true {
                         Button("Stop") { Task { await state.stopServer() } }

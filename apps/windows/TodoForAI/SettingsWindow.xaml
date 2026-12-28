@@ -52,6 +52,9 @@
                     <StackPanel Margin="28,24">
                         <TextBlock Text="Advanced" Style="{StaticResource PageTitle}" Margin="0,0,0,6" />
                         <TextBlock Text="You don’t need anything here for everyday use." Style="{StaticResource Secondary}" Margin="0,0,0,16" />
+                        <local:SettingRow x:Name="VersionRow" Title="Version">
+                            <Button x:Name="CopyVersionButton" Style="{StaticResource StandardButton}" Content="Copy" MinWidth="76" AutomationProperties.Name="Copy the version" Click="CopyVersion_Click" />
+                        </local:SettingRow>
                         <local:SettingRow x:Name="ServerRow" Title="Server">
                             <StackPanel x:Name="ServerButtons" Orientation="Horizontal">
                                 <Button x:Name="StartButton" Style="{StaticResource StandardButton}" Content="Start" AutomationProperties.Name="Start the server" Click="Start_Click" />

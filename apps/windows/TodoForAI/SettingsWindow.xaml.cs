@@ -53,6 +53,8 @@ public partial class SettingsWindow : Window
     void Update()
     {
         var s = state.Status;
+        VersionRow.Text = "Fetchup " + (Version ?? "?");
+        CopyVersionButton.IsEnabled = Version != null;
         ServerRow.Text = state.StatusLine + (s?.Running == true ? ". It connects your AI apps to your list." : "");
         StartsRow.Text = state.StartsAtLogOn;
         ServerButtons.Visibility = s != null ? Visibility.Visible : Visibility.Collapsed;
@@ -107,6 +109,12 @@ public partial class SettingsWindow : Window
         QuickAddKeyRow.Text = QuickAddKeyRow.IsWarning
             ? "Another app already uses Win Alt N. Close that app, then turn this off and on again." : "Press Win Alt N in any app.";
     }
+
+    /// <summary>The app's; in a build folder, that of its todo.exe.</summary>
+    string? Version => Updater.InstalledVersion ?? state.Status?.Version;
+
+    void CopyVersion_Click(object sender, RoutedEventArgs e) =>
+        CopyVersionButton.Content = Hub.Shared.Copy("Fetchup " + Version + " for Windows") ? "Copied" : "Copy";
 
     // Server
 
