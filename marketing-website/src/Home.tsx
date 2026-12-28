@@ -3,6 +3,7 @@ import { Anatomy } from './Anatomy'
 import { ArtSave, ArtSetup, ArtStart } from './Art'
 import { GuideCard } from './Guides'
 import { Box, HeroPicture } from './HeroPicture'
+import { HowItWorks } from './HowItWorks'
 import { AppleIcon, WindowsIcon } from './Icons'
 import { Reveal } from './Reveal'
 import { Link } from './Link'
@@ -69,6 +70,10 @@ export function Home() {
             </p>
           </div>
         </div>
+      </Reveal>
+
+      <Reveal className="wrap">
+        <HowItWorks />
       </Reveal>
 
       <section className="promise" aria-label="Free, open source, local and open to any agent">

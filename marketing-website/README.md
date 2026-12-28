@@ -51,7 +51,7 @@ Because the build draws the pages before anyone visits:
 - `build/share.ts`: the share pictures' addresses and descriptions. `build/draw-share-pictures.ts` draws them
 - `src/prerender.ts`: draws a page as HTML, for the build only
 - `src/App.tsx`: picks the page, and holds the header (sticky, with the theme switch) and the footer
-- `src/Home.tsx`: the home page's sections (hero, why, free and open source, what you can do with it, what's in a to-do, the app, one list on all your computers, up and running in five minutes, guides, questions, download)
+- `src/Home.tsx`: the home page's sections (hero, why, the short film, free and open source, what you can do with it, what's in a to-do, the app, one list on all your computers, up and running in five minutes, guides, questions, download)
 - `src/Guides.tsx`: the list of guides and the page a guide is shown on (contents on the side, reading progress, next guide)
 - `src/guides/`: the guides' text, one file each, and `parts.tsx` with the pieces they are written with (prompts with a copy button, chats, steps, tips, screenshots)
 - `src/routes.ts`: the pages' titles and descriptions, read by the app and by the build
@@ -59,11 +59,13 @@ Because the build draws the pages before anyone visits:
 - `src/Reveal.tsx`: lets content rise into place the first time it scrolls into view. It does nothing when the visitor asks for reduced motion
 - `src/Theme.tsx`: the light and dark theme switch. The page follows the system until the visitor chooses, and `index.html` sets the theme before anything is drawn
 - `src/HeroPicture.tsx`: the animated picture in the hero (one agent, your list, another agent). It loops, and stays still on the finished picture when the visitor asks for reduced motion
+- `src/HowItWorks.tsx`: the short film on the home page. It has sound, so it starts only when the visitor presses play, and the browser loads the cover until then
 - `src/Anatomy.tsx`: annotated to-do card diagram
 - `src/release.ts`: release version and download URLs (version read from `public/appcast.xml` at build time in `vite.config.ts`)
 - `src/index.css`: styles. Colours are variables at the top, once for the light page and once for the dark one
 - `index.html`: page title and Open Graph / Twitter social preview metadata for the home page
 - `public/screenshots/`: compressed WebP screenshots of the app (captured from an isolated `FETCHUP_HOME` local list with invented example to-dos)
+- `public/video/`: the short film (960×960) and its cover
 - `public/og-image.png`: 1200×630 social preview image of the home page
 - `public/share/`: the same for the list of guides and for each guide
 - `public/appcast.xml`: Mac update feed, written by the release workflow: do not edit by hand

@@ -865,6 +865,64 @@ main {
   justify-self: end;
 }
 
+/* The short film ------------------------------------------------------ */
+
+.film {
+  position: relative;
+  max-width: 460px;
+  margin-inline: auto;
+  border-radius: 18px;
+  box-shadow: 0 0 0 1px var(--ink-08);
+}
+
+.film video {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: inherit;
+}
+
+/* The whole cover plays the film, not only the button. */
+.film-cover video {
+  cursor: pointer;
+}
+
+/* In the free space below the words on the cover. */
+.film-play {
+  position: absolute;
+  bottom: 9%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  padding: 0 0 0 3px;
+  border: 0;
+  border-radius: 50%;
+  background: #1f5a3c;
+  color: #fffdf8;
+  transform: translateX(-50%);
+  cursor: pointer;
+}
+
+.film-play:hover,
+.film-cover video:hover + .film-play {
+  background: #276e49;
+}
+
+.film-play svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* Without JavaScript the browser's own play button does it. */
+@media (scripting: none) {
+  .film-play {
+    display: none;
+  }
+}
+
 /* Devices ------------------------------------------------------------- */
 
 .devices {
