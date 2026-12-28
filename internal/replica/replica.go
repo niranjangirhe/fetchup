@@ -48,10 +48,10 @@ var ( // tests shorten these
 
 // Copy is the copy of one online list. It implements core.Copy.
 type Copy struct {
-	online, local *store.DB
-	address       string // of the online list
-	log           *slog.Logger
-	columns       map[string]string // table → its columns, for upserts
+	online  Online
+	local   *store.DB
+	log     *slog.Logger
+	columns map[string]string // table → its columns, for upserts
 
 	// Held while the copy is written to: by a change with its place in the
 	// queue, or by the changes from the online list.
@@ -90,7 +90,7 @@ type Status struct {
 // Open opens the copy of the list at address, or creates an empty one. It
 // needs no connection to the online list. admin is the address of the local
 // Postgres. Call Start next.
-func Open(ctx context.Context, admin, address string, online *store.DB, log *slog.Logger) (*Copy, error) {
+func Open(ctx context.Context, admin, address string, online Online, log *slog.Logger) (*Copy, error) {
 	name, err := databaseName(address)
 	if err != nil {
 		return nil, err
@@ -100,7 +100,7 @@ func Open(ctx context.Context, admin, address string, online *store.DB, log *slo
 		return nil, errors.New("bad address of the local database")
 	}
 	u.Path = "/" + name
-	c := &Copy{online: online, address: address, log: log, kick: make(chan struct{}, 1), done: make(chan struct{}),
+	c := &Copy{online: online, log: log, kick: make(chan struct{}, 1), done: make(chan struct{}),
 		dirty: make(chan struct{}, 1), writing: make(chan struct{}, 1), tries: map[string]int{}, unsent: map[string]chan struct{}{}}
 	if err := ensureDatabase(ctx, admin, name, false); err != nil {
 		return nil, err

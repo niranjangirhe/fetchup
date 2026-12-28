@@ -25,6 +25,7 @@ import (
 	"github.com/niranjangirhe/fetchup/internal/localserver"
 	"github.com/niranjangirhe/fetchup/internal/replica"
 	"github.com/niranjangirhe/fetchup/internal/store"
+	"github.com/niranjangirhe/fetchup/internal/weblist"
 )
 
 const (
@@ -49,6 +50,8 @@ can't open it after that.
 --stdin reads the address from standard input (it holds a password):
 postgresql://user:password@host/name, or JSON with address, or host, port,
 database and user, and password. Without it, the last online address is used.
+The list can also be on a web server, Fetchup's own web version on a host:
+JSON with its address, https://…, and its access key as the password.
 Each database is a list of its own; "todo copy" copies between them.
 `
 
@@ -129,7 +132,18 @@ func onlineAddress(cfg *config.Config, fromStdin bool) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if weblist.Is(t.Address) {
+		return weblist.Address(t.Address, t.Password, saved)
+	}
 	return t.URL(saved)
+}
+
+// checkOnline says what list is at an online address. It changes nothing.
+func checkOnline(ctx context.Context, address string) (*store.Report, error) {
+	if config.IsWebServer(address) {
+		return weblist.Check(ctx, address)
+	}
+	return store.Check(ctx, address)
 }
 
 // databaseFlags parses `online|local [--stdin] [--json]`.
@@ -154,7 +168,7 @@ func testDatabaseCmd(ctx context.Context, home string, cfg *config.Config, args 
 	var err error
 	if which == dbOnline {
 		if address, err = onlineAddress(cfg, stdin); err == nil {
-			r, err = store.Check(ctx, address)
+			r, err = checkOnline(ctx, address)
 		}
 	} else {
 		r, err = checkLocal(ctx, home)
@@ -221,7 +235,7 @@ func setDatabaseCmd(ctx context.Context, home string, cfg *config.Config, args [
 	if which == dbOnline {
 		var err error
 		if address, err = onlineAddress(cfg, stdin); err == nil {
-			r, err = store.Check(ctx, address)
+			r, err = checkOnline(ctx, address)
 		}
 		if err == nil && r.Upgrade && !upgrade {
 			err = &store.Problem{Code: "upgrade", Message: upgradeWarning}
@@ -418,7 +432,18 @@ func copyList(ctx context.Context, home string, cfg *config.Config, other string
 			}
 		}
 	}
-	src, closeSrc, err := open(from, fromAddr, store.OpenSource)
+	// A web server hands out or takes in the whole list; a database is read
+	// and written here.
+	var list *core.List
+	if config.IsWebServer(fromAddr) {
+		if list, err = weblist.Export(ctx, fromAddr); err != nil {
+			return nil, address, err
+		}
+	}
+	src, closeSrc := (*store.DB)(nil), func() {}
+	if list == nil {
+		src, closeSrc, err = open(from, fromAddr, store.OpenSource)
+	}
 	if errors.Is(err, localpg.ErrNoDatabase) {
 		return &core.CopyResult{}, address, nil
 	}
@@ -426,8 +451,17 @@ func copyList(ctx context.Context, home string, cfg *config.Config, other string
 		return nil, address, err
 	}
 	defer closeSrc()
-	if src == nil {
+	if src == nil && list == nil {
 		return &core.CopyResult{}, address, nil // no list there yet
+	}
+	if config.IsWebServer(toAddr) {
+		if list == nil {
+			if list, err = core.ExportList(ctx, src); err != nil {
+				return nil, address, err
+			}
+		}
+		res, err := weblist.Import(ctx, toAddr, list, dryRun)
+		return res, address, err
 	}
 	openDst := func(ctx context.Context, address string) (*store.DB, error) {
 		return store.OpenWithBackup(ctx, address, store.BackupDir(home))
@@ -443,7 +477,12 @@ func copyList(ctx context.Context, home string, cfg *config.Config, other string
 		return nil, address, err
 	}
 	defer closeDst()
-	if res, err = core.CopyList(ctx, src, dst, dryRun); err != nil {
+	if list != nil {
+		res, err = core.ImportList(ctx, list, dst, dryRun)
+	} else {
+		res, err = core.CopyList(ctx, src, dst, dryRun)
+	}
+	if err != nil {
 		return nil, address, err
 	}
 	if !dryRun && !out && inUse == dbOnline && cfg.UsesCopy() {

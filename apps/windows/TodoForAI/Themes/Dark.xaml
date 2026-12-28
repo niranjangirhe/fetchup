@@ -38,6 +38,8 @@
     <SolidColorBrush x:Key="FocusBrush" Color="#FFFFFF" />
     <SolidColorBrush x:Key="CloseHoverBrush" Color="#C42B1C" />
     <SolidColorBrush x:Key="CloseHoverTextBrush" Color="#FFFFFF" />
+    <!-- Behind the dog in the setup window -->
+    <SolidColorBrush x:Key="PictureBrush" Color="#24402F" />
     <SolidColorBrush x:Key="PopupLineBrush" Color="#24FFFFFF" />
 
     <!-- The Windows 11 theme's controls: this green instead of the user's accent colour. -->

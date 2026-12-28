@@ -3,7 +3,7 @@ import Foundation
 /// Names as people know them. The one map of agent ids to product names.
 public enum Names {
     private static let known: [String: String] = [
-        "claude-code": "Claude Code", "claude": "Claude", "claude-desktop": "Claude", "codex": "Codex",
+        "claude-code": "Claude Code", "claude": "Claude", "claude-desktop": "Claude Chat", "codex": "Codex",
         "antigravity": "Antigravity", "antigravity-ide": "Antigravity IDE",
         "gemini": "Gemini", "gemini-cli": "Gemini CLI", "cursor": "Cursor",
         "chatgpt": "ChatGPT", "copilot": "Copilot", "github-copilot": "GitHub Copilot",
@@ -33,9 +33,21 @@ public enum Wording {
     public static let firstPrompt = "Add a to-do to my Fetchup list: plan a weekend trip. Include a short summary and three things to decide."
 
     /// "Claude Code, Codex or Antigravity"
-    public static func anyOf(_ names: [String]) -> String {
-        names.count < 2 ? names.first ?? "" : names.dropLast().joined(separator: ", ") + " or " + names.last!
+    public static func anyOf(_ names: [String]) -> String { joined(names, "or") }
+
+    /// "Claude and Codex"
+    public static func allOf(_ names: [String]) -> String { joined(names, "and") }
+
+    private static func joined(_ names: [String], _ last: String) -> String {
+        names.count < 2 ? names.first ?? "" : names.dropLast().joined(separator: ", ") + " \(last) " + names.last!
     }
+
+    /// After these apps were connected.
+    public static func reopen(apps: [String]) -> String {
+        "Quit \(allOf(apps)), then open \(apps.count == 1 ? "it" : "them") again"
+    }
+    /// Claude, for one, goes on running when its window is closed.
+    public static let reopenHow = "Choose Quit in the app’s menu. Closing the window isn’t enough."
 
     /// Above firstPrompt; without agents, why it isn't there.
     public static func tryItOut(agents: [String]) -> String {
@@ -43,7 +55,7 @@ public enum Wording {
             ? "Connect an agent such as Claude Code or Codex. Then it can save to-dos here for you."
             : "Paste this prompt into a new chat in \(anyOf(agents)). Your first to-do then appears here by itself."
     }
-    public static let tryItOutHint = "If the agent was open before you connected it, restart it first."
+    public static let tryItOutHint = "If the agent was open before you connected it, quit it and open it again first. Closing its window may not be enough."
 
     /// The final note the server asks for when the person ticks an item off.
     public static let doneNote = "Marked as done by the user."

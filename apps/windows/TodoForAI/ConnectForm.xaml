@@ -1,0 +1,26 @@
+<UserControl x:Class="TodoForAI.ConnectForm"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d"
+             xmlns:local="clr-namespace:TodoForAI"
+             xmlns:core="clr-namespace:TodoForAI.Core"
+             d:DataContext="{d:DesignInstance core:YourListModel}" Focusable="False">
+    <!-- The form for an online list, with how it goes. In Settings it is in
+         a dialog, in setup a page. -->
+    <StackPanel>
+        <local:TargetForm x:Name="Fields" DataContext="{Binding Target}" />
+        <Border Background="{DynamicResource PaneBrush}" CornerRadius="4" Padding="14,12" Margin="0,16,0,0"
+                Visibility="{Binding IsWorking, Converter={StaticResource Show}}">
+            <StackPanel>
+                <TextBlock Text="{Binding Working}" FontWeight="SemiBold" AutomationProperties.LiveSetting="Polite"
+                           local:Ui.Announce="{Binding Text, RelativeSource={RelativeSource Self}}" />
+                <TextBlock Text="{Binding WorkingThen}" Style="{StaticResource Secondary}" FontSize="13" Margin="0,2,0,0"
+                           Visibility="{Binding HasWorkingThen, Converter={StaticResource Show}}" />
+                <ProgressBar IsIndeterminate="{Binding IsWorking, Mode=OneWay}" Height="4" Margin="0,10,0,2" AutomationProperties.Name="{Binding Working}" />
+            </StackPanel>
+        </Border>
+        <local:NoticeView x:Name="Outcome" DataContext="{Binding Result}" Margin="0,16,0,0" />
+    </StackPanel>
+</UserControl>

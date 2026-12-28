@@ -30,6 +30,7 @@ static class LogicTests
         Screens();
         Toasts();
         SetupAgents();
+        AppsInSettings();
         Layouts();
         SignIn();
         Timeline();
@@ -277,11 +278,9 @@ static class LogicTests
 
         Same(Ticked(), "claude-code,codex,antigravity-ide");
         Same(Connects(), "codex,antigravity-ide");
-        Same(choice.Says(agents[1]), "Will be connected");
         choice.Tick(agents[1], false);
         Same(Ticked(), "claude-code,antigravity-ide");
         Same(Connects(), "antigravity-ide");
-        Same(choice.Says(agents[1]), "Won’t be connected");
         choice.Tick(agents[1], false);
         Same(changes, 1);
         choice.Tick(agents[1], true);
@@ -291,6 +290,37 @@ static class LogicTests
         agents[0] = A("claude-code", true, false);
         Same(Connects(), "codex,antigravity-ide");
         Same(choice.ToSetUp(null).Count, 0);
+    }
+
+    /// <summary>Claude's chat and Claude Code are one app for people.</summary>
+    static void AppsInSettings()
+    {
+        AgentStatus A(string id, string name, bool installed, bool configured, bool needsGuide = false, string? problem = null) =>
+            new(id, name, installed, configured, "", problem, needsGuide);
+        var none = new HashSet<string>();
+        var code = A("claude-code", "Claude Code", true, true);
+        var chat = A("claude-desktop", "Claude Chat", true, false);
+        var ide = A("antigravity-ide", "Antigravity IDE", true, true);
+        var groups = AgentGroup.From([code, chat, A("codex", "Codex", false, false), A("antigravity", "Antigravity", false, false), ide, A("new-one", "New One", true, false)]);
+        Same(string.Join(",", groups.Select(g => g.Name)), "Claude,Antigravity IDE,New One");
+        Same(AgentGroup.NotHere([code, chat]), "Codex and Antigravity");
+        Same(AgentGroup.NotHere([]), "Claude, Codex and Antigravity");
+        Same(AgentGroup.From(null).Count, 0);
+
+        var claude = groups[0];
+        Check(claude.HasParts && claude.IsOn);
+        Same(claude.Names(claude.Members), "Chat and Claude Code");
+        Same(claude.Says(none), "Only Claude Code");
+        Same(string.Join(",", claude.ToSwitch(true).Select(a => a.Agent)), "claude-desktop");
+        Same(string.Join(",", claude.ToSwitch(false).Select(a => a.Agent)), "claude-code");
+        Same(claude.Says(["claude-code"]), "Quit Claude and open it again to finish");
+        Check(claude.IsWarning(["claude-code"]) && !claude.IsWarning(["claude-desktop"]));
+        Same(AgentGroup.From([chat])[0].Says(none), "Not connected");
+        Same(AgentGroup.From([code])[0].Says(none), "Claude Code");
+        Same(groups[1].Says(none), "Connected");
+        Same(groups[1].Names(groups[1].Members), "");
+        Same(AgentGroup.From([code with { NeedsGuide = true }])[0].Says(none), "Works, but doesn’t have the guide for AI apps yet");
+        Same(AgentGroup.From([code with { Problem = "Broken." }])[0].Says(none), "Broken.");
     }
 
     static void Toasts()
@@ -381,7 +411,10 @@ static class LogicTests
         Same(Wording.AnyOf([]) + "|" + Wording.AnyOf(["A"]) + "|" + Wording.AnyOf(["A", "B"]) + "|" + Wording.AnyOf(["A", "B", "C"]), "|A|A or B|A, B or C");
         Same(new SearchInfo("td_a", "id", new() { ["mentions"] = 1 }).More?.Text, "Mentioned in 1 to-do");
         Same(new SearchChoices("all", true, false, "a b").Query, "match=all&phrase=true&include_done=true&project_id=a%20b");
+        Same(Wording.Reopen(["Claude Chat"]), "Quit Claude Chat, then open it again");
+        Same(Wording.Reopen(["Claude Code", "Claude Chat", "Codex"]), "Quit Claude Code, Claude Chat and Codex, then open them again");
         Same(Wording.AgentName("claude-code"), "Claude Code");
+        Same(Wording.AgentName("claude-desktop"), "Claude Chat");
         Same(Wording.AgentName("my_bot-two"), "my_bot-two"); // as on the Mac
         Same(Wording.ForName("codex", "sam"), "Codex");
         Same(Wording.ForName("Sam", "sam"), "Me");

@@ -56,8 +56,8 @@ final class Windows: NSObject, NSWindowDelegate {
         }
     }
 
-    /// Settings, a page of the main window. `choosing` opens Your List with
-    /// that place chosen.
+    /// Settings, a page of the main window. `choosing` .online opens Your
+    /// List with the form for an online list.
     func showSettings(tab: SettingsTab? = nil, choosing place: ListPlace? = nil) {
         if let tab { AppState.shared.settingsTab = tab }
         Pages.shared.listChoice = place

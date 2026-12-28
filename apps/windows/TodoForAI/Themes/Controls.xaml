@@ -49,6 +49,13 @@
         <Setter Property="Margin" Value="0,0,0,8" />
         <Setter Property="AutomationProperties.HeadingLevel" Value="Level2" />
     </Style>
+    <Style x:Key="PageTitle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="24" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="Margin" Value="0,0,0,16" />
+        <Setter Property="AutomationProperties.HeadingLevel" Value="Level1" />
+    </Style>
     <Style x:Key="FieldLabel" TargetType="TextBlock">
         <Setter Property="Margin" Value="0,0,0,6" />
     </Style>
@@ -196,6 +203,151 @@
 
     <Style x:Key="LinkButton" TargetType="Button" BasedOn="{StaticResource CommandButton}">
         <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+    </Style>
+
+    <!-- A link in a form or under a text -->
+    <Style x:Key="TextLink" TargetType="Button" BasedOn="{StaticResource BaseButton}">
+        <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+        <Setter Property="Height" Value="26" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border Background="Transparent">
+                        <TextBlock x:Name="Words" Text="{TemplateBinding Content}" TextDecorations="Underline" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Words" Property="TextDecorations" Value="{x:Null}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Words" Property="Opacity" Value="0.45" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- On or off, as in Windows' own settings -->
+    <Style x:Key="Switch" TargetType="CheckBox">
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="Width" Value="40" />
+        <Setter Property="Height" Value="20" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="CheckBox">
+                    <Border x:Name="Track" CornerRadius="10" BorderThickness="1" SnapsToDevicePixels="True"
+                            Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource CheckLineBrush}">
+                        <Ellipse x:Name="Knob" Width="12" Height="12" Margin="4,0" HorizontalAlignment="Left" Fill="{DynamicResource CheckLineBrush}" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Track" Property="Background" Value="{DynamicResource AccentBrush}" />
+                            <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                            <Setter TargetName="Knob" Property="Fill" Value="{DynamicResource OnAccentBrush}" />
+                            <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Track" Property="Opacity" Value="0.45" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- One setting: what it is, a line about it, and what to do with it -->
+    <Style TargetType="local:SettingRow">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Margin" Value="0,0,0,4" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="local:SettingRow">
+                    <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1"
+                            CornerRadius="4" Padding="16,10" MinHeight="60">
+                        <DockPanel>
+                            <ContentPresenter DockPanel.Dock="Right" VerticalAlignment="Center" Margin="16,0,0,0" />
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="{TemplateBinding Title}" TextWrapping="Wrap" />
+                                <TextBlock x:Name="More" Text="{TemplateBinding Text}" TextWrapping="Wrap" FontSize="12" Margin="0,1,0,0"
+                                           Foreground="{DynamicResource SecondaryTextBrush}" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Text" Value="">
+                            <Setter TargetName="More" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <Trigger Property="IsWarning" Value="True">
+                            <Setter TargetName="More" Property="Foreground" Value="{DynamicResource NeedsBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- The pages of Settings, down the side. The last one is at the bottom. -->
+    <Style x:Key="SidePage" TargetType="TabItem">
+        <Setter Property="DockPanel.Dock" Value="Top" />
+        <Setter Property="Height" Value="36" />
+        <Setter Property="Margin" Value="0,0,0,4" />
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource InnerFocusRing}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TabItem">
+                    <Grid SnapsToDevicePixels="True">
+                        <Border x:Name="Back" CornerRadius="4" Background="Transparent" />
+                        <Border x:Name="Pill" Width="3" Height="18" CornerRadius="1.5" Visibility="Hidden" HorizontalAlignment="Left"
+                                Background="{DynamicResource AccentBrush}" />
+                        <StackPanel Orientation="Horizontal" Margin="12,0">
+                            <local:Glyph Kind="{TemplateBinding local:Ui.Glyph}" IconSize="18" Margin="0,0,12,0" />
+                            <ContentPresenter x:Name="Words" ContentSource="Header" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Back" Property="Background" Value="{DynamicResource HoverBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="Back" Property="Background" Value="{DynamicResource SelectedBrush}" />
+                            <Setter TargetName="Pill" Property="Visibility" Value="Visible" />
+                            <!-- Not on the TabItem: its page would inherit it. -->
+                            <Setter TargetName="Words" Property="TextElement.FontWeight" Value="SemiBold" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="SidePages" TargetType="TabControl">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="TabStripPlacement" Value="Left" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TabControl">
+                    <Grid KeyboardNavigation.TabNavigation="Local">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="200" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <DockPanel IsItemsHost="True" LastChildFill="False" Margin="8,8,8,4" KeyboardNavigation.TabIndex="0" />
+                        <Border Grid.Column="1" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource LineBrush}"
+                                BorderThickness="1,1,0,0" CornerRadius="8,0,0,0" KeyboardNavigation.TabIndex="1" KeyboardNavigation.TabNavigation="Local">
+                            <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent" />
+                        </Border>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
     <!-- Minimize, maximize and close. Tab skips them, as in other windows. -->

@@ -6,10 +6,10 @@ using System.Windows.Input;
 
 namespace TodoForAI;
 
-public enum SettingsTab { General, Agents, YourList }
+public enum SettingsTab { General, Agents, YourList, Advanced }
 
-/// <summary>Settings: server and command-line tool, agents, and where
-/// the list is (Mac SettingsView).</summary>
+/// <summary>Settings: General, AI apps, Your list, and Advanced for what
+/// nobody needs every day (Mac SettingsView).</summary>
 public partial class SettingsWindow : Window
 {
     readonly AppState state = AppState.Shared;
@@ -18,6 +18,7 @@ public partial class SettingsWindow : Window
     {
         InitializeComponent();
         Theme.Dress(this);
+        DownloadRow.DataContext = Hub.Shared.YourList;
         // At 150% and more a small screen is lower than this; its title bar
         // would open above the edge.
         Height = Math.Min(Height, SystemParameters.WorkArea.Height);
@@ -26,7 +27,7 @@ public partial class SettingsWindow : Window
         ShowQuickAddKey();
         ShowSignIn();
         // The build script adds these files; a build from the IDE has none.
-        LicensesSection.Visibility = File.Exists(LicenseFile) && File.Exists(NoticesFile) ? Visibility.Visible : Visibility.Collapsed;
+        LicensesRow.Visibility = File.Exists(LicenseFile) && File.Exists(NoticesFile) ? Visibility.Visible : Visibility.Collapsed;
         Loaded += (_, _) =>
         {
             state.Changed += Update;
@@ -52,19 +53,19 @@ public partial class SettingsWindow : Window
     void Update()
     {
         var s = state.Status;
-        ServerStatus.Text = state.StatusLine;
-        StartsAtLogOn.Text = state.StartsAtLogOn;
+        ServerRow.Text = state.StatusLine + (s?.Running == true ? ". It connects your AI apps to your list." : "");
+        StartsRow.Text = state.StartsAtLogOn;
         ServerButtons.Visibility = s != null ? Visibility.Visible : Visibility.Collapsed;
         StartButton.Visibility = s?.Running == true ? Visibility.Collapsed : Visibility.Visible;
         StopButton.Visibility = RestartButton.Visibility = s?.Running == true ? Visibility.Visible : Visibility.Collapsed;
         ServerButtons.IsEnabled = !state.Busy;
 
-        CliText.Text = s?.Cli is { } cli ? "Installed at " + cli : "Not installed. Install adds todo to your PATH (no admin needed).";
+        CliRow.Text = s?.Cli is { } cli ? "Installed at " + cli : "Use todo in a terminal. Installing adds it to your PATH; no admin needed.";
         InstallCliButton.Visibility = s?.Cli == null ? Visibility.Visible : Visibility.Collapsed;
         InstallCliButton.IsEnabled = !state.Busy && s != null;
-        DataFolder.Text = s?.DataFolder ?? "";
-        VersionText.Text = Updater.InstalledVersion is { } v
-            ? $"Version {v}. Checks daily."
+        DataRow.Text = s?.DataFolder ?? "";
+        UpdateRow.Text = Updater.InstalledVersion is { } v
+            ? $"You have version {v}. Fetchup checks every day."
             : $"Version {s?.Version ?? "?"} (a build folder: no updates).";
         UpdateButton.IsEnabled = Updater.IsInstalled;
         UninstallButton.IsEnabled = !state.Busy && s != null;
@@ -88,9 +89,10 @@ public partial class SettingsWindow : Window
     {
         SignInBox.IsEnabled = StartupEntry.Available;
         SignInBox.IsChecked = StartupEntry.IsOn;
-        SignInText.Text = !StartupEntry.Available ? "Only in the installed app."
-            : StartupEntry.IsBlocked ? "Turned off in Windows, under Startup apps. Tick this to turn it on again." : "";
-        SignInText.Visibility = SignInText.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        SignInRow.IsWarning = StartupEntry.Available && StartupEntry.IsBlocked;
+        SignInRow.Text = !StartupEntry.Available ? "Only in the installed app."
+            : StartupEntry.IsBlocked ? "Turned off in Windows, under Startup apps. Turn it on here again."
+            : "It waits next to the clock. No window opens.";
     }
 
     void QuickAddKey_Click(object sender, RoutedEventArgs e)
@@ -99,8 +101,12 @@ public partial class SettingsWindow : Window
         ShowQuickAddKey();
     }
 
-    void ShowQuickAddKey() => QuickAddKeyText.Text = QuickAddKeyBox.IsChecked == true && !Hub.Shared.QuickAddKeyWorks
-        ? "Another app already uses Win Alt N. Close that app, then turn this off and on again." : "";
+    void ShowQuickAddKey()
+    {
+        QuickAddKeyRow.IsWarning = QuickAddKeyBox.IsChecked == true && !Hub.Shared.QuickAddKeyWorks;
+        QuickAddKeyRow.Text = QuickAddKeyRow.IsWarning
+            ? "Another app already uses Win Alt N. Close that app, then turn this off and on again." : "Press Win Alt N in any app.";
+    }
 
     // Server
 
@@ -108,6 +114,14 @@ public partial class SettingsWindow : Window
     async void Stop_Click(object sender, RoutedEventArgs e) => await state.StopServer();
     async void Restart_Click(object sender, RoutedEventArgs e) => await state.RestartServer();
     async void InstallCli_Click(object sender, RoutedEventArgs e) => await state.InstallCommandLineTool();
+
+    void CopyList_Click(object sender, RoutedEventArgs e) => Hub.Shared.YourList.Copy.IsOpen = true;
+
+    async void Download_Click(object sender, RoutedEventArgs e)
+    {
+        try { await Hub.Shared.YourList.Sync.DownloadAgain(); }
+        catch (Exception x) { Updater.Log("download again: " + x); }
+    }
 
     void ShowData_Click(object sender, RoutedEventArgs e)
     {
@@ -128,18 +142,32 @@ public partial class SettingsWindow : Window
 
     async void CheckUpdates_Click(object sender, RoutedEventArgs e) => await Updater.Check(userAsked: true);
 
+    void AskUninstall_Click(object sender, RoutedEventArgs e)
+    {
+        KeepDataBox.IsChecked = true; // never what was chosen before
+        UninstallLayer.Visibility = Visibility.Visible;
+        KeepDataBox.Focus();
+    }
+
+    void CancelUninstall_Click(object sender, RoutedEventArgs e) => CloseUninstall();
+
+    void CloseUninstall()
+    {
+        UninstallLayer.Visibility = Visibility.Collapsed;
+        UninstallButton.Focus();
+    }
+
     async void Uninstall_Click(object sender, RoutedEventArgs e)
     {
-        while (await state.AgentsToClose() is { } inUse)
-            if (!AppDialog.Ask(this, "Close your agents first", inUse, "Try again")) return;
         var deleteData = DeleteDataBox.IsChecked == true;
-        var text = deleteData
-            ? "This removes Fetchup and deletes the list on this PC, settings and logs. It can’t be undone."
-              + (string.IsNullOrEmpty(state.Status?.OnlineAddress) ? "" : "\n\nYour online list is not deleted: it stays in your database.")
-            : "This removes Fetchup from this PC and from your agents. Your list and settings stay in " + state.Status?.DataFolder
-              + ". If you install the app again, it asks whether to use them.";
-        if (!AppDialog.Ask(this, deleteData ? "Uninstall and delete everything?" : "Uninstall Fetchup?", text,
-                deleteData ? "Uninstall and delete" : "Uninstall", enterConfirms: false))
+        CloseUninstall();
+        while (await state.AgentsToClose() is { } inUse)
+            if (!AppDialog.Ask(this, "Close your AI apps first", inUse, "Try again")) return;
+        // Deleting a list takes a second yes.
+        if (deleteData && !AppDialog.Ask(this, "Uninstall and delete everything?",
+                "This removes Fetchup and deletes the list on this PC, settings and logs. It can’t be undone."
+                + (string.IsNullOrEmpty(state.Status?.OnlineAddress) ? "" : "\n\nYour online list is not deleted: it stays online."),
+                "Uninstall and delete", enterConfirms: false))
             return;
         var unsent = deleteData ? await state.UnsentWarning() : null;
         if (unsent != null && !AppDialog.Ask(this, "Delete changes that aren’t online?", unsent + " This can’t be undone.",
@@ -149,5 +177,14 @@ public partial class SettingsWindow : Window
         if (problems.Count > 0) AppDialog.Tell(this, "Uninstall didn’t finish", string.Join("\n", problems));
     }
 
-    void Window_PreviewKeyDown(object sender, KeyEventArgs e) => e.Handled = Question.HandleKey(e);
+    void Window_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (UninstallLayer.Visibility == Visibility.Visible)
+        {
+            if (e.Key == Key.Escape) CloseUninstall();
+            e.Handled = e.Key == Key.Escape || (Keyboard.Modifiers.HasFlag(ModifierKeys.Control) && e.Key is (Key.Tab or Key.PageUp or Key.PageDown));
+            return;
+        }
+        e.Handled = Question.HandleKey(e);
+    }
 }

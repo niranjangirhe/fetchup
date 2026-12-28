@@ -165,18 +165,22 @@ final class AppState {
         return Instance.isSideBySide
     }
 
-    /// Adds or removes the Fetchup bridge in an agent's config.
-    func setAgent(_ agent: AgentStatus, enabled: Bool) async {
-        guard !refusedSideBySide() else { return }
-        await perform(enabled ? ["setup", agent.agent] : ["setup", "--remove", agent.agent])
-    }
+    /// Agents that were connected while they may have been open: they load
+    /// Fetchup when they are opened the next time.
+    private(set) var toReopen: Set<String> = []
 
-    /// Sets up these agents. Named one by one, not `todo setup all`, which
+    /// Adds or removes the Fetchup bridge in an agent's config.
+    func setAgent(_ agent: AgentStatus, enabled: Bool) async { await setAgents([agent], enabled: enabled) }
+
+    /// The same for several. Named one by one, not `todo setup all`, which
     /// would also rewrite one the person pointed at a server URL on purpose.
-    func setUp(_ agents: [AgentStatus]) async {
-        guard !refusedSideBySide() else { return }
-        await perform(["setup"] + agents.map(\.agent))
-        if lastError == nil { message = "Agents set up." }
+    func setAgents(_ agents: [AgentStatus], enabled: Bool) async {
+        guard !agents.isEmpty, !refusedSideBySide() else { return }
+        let ids = agents.map(\.agent)
+        let added = agents.filter { !$0.configured }.map(\.agent)
+        await perform((enabled ? ["setup"] : ["setup", "--remove"]) + ids)
+        guard lastError == nil else { return }
+        if enabled { toReopen.formUnion(added) } else { toReopen.subtract(ids) }
     }
 
     // MARK: Server (Q4: Quit leaves it running; stopping is separate)

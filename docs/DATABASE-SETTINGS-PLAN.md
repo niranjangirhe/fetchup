@@ -6,6 +6,24 @@ Mockups (Mac): https://claude.ai/artifact/MioTCG5FXcjBosVqHm3thF
 
 Scope of this plan: the shared Go part and the Mac screens. Windows and web use the same commands and wording afterwards.
 
+## Since 2026-12-28
+
+Setup and Settings were redesigned ([designs](https://claude.ai/artifact/LKwdKuwLd8fjCwNu8FZevU), approved that day). What follows under "The screen" describes the version before.
+
+- **An online list can be on a web server**, Fetchup's web version on a host ([HOSTING.md](HOSTING.md)), as well as in a database. Both go into one field, and the address shows which it is. A person doesn't have to know the difference first.
+- **Settings › Your List** says where the list is, with one or two things to do. The form, the question before a switch and copying from another list are dialogs. Copying and "Download again" moved to **Settings › Advanced**, as did the server, the `todo` command, the data folder, licenses and uninstalling.
+- **Setup** connects the AI apps, then shows how to try it. It no longer asks where to keep the list: that is this computer, with a link for who has one online.
+- **AI apps**: Claude's chat and Claude Code are one row, and so are Antigravity and its IDE. **Choose** shows the parts.
+- On a Mac, setup doesn't install the `todo` command any more, because that asks for an admin password. On Windows it still does, without asking for one: agents run that copy, so that the app can be updated while they are open.
+
+How a list on a web server works:
+
+- `config.toml` has it in `database_url` too, as `https://:key@host`. So the commands below stay the same; `internal/weblist` is the client.
+- It has the same copy on this computer as a list in a database (`internal/replica`). What the copy asks the online list is behind the interface `replica.Online`; the web server answers it at `/api/v1/list…` from its database. The tests of the copy run against both.
+- Until the first download is complete, and with `sync = "off"`, the local server hands every request on to the web server (`internal/server/relay.go`).
+- Computer and server must have the same database schema. Otherwise the app says which one to update.
+- A host like Render's free plan stops a server that nobody uses. The live connection isn't made again until something asks for the list anyway, so that an open app lets the server sleep. This wasn't checked on Render yet.
+
 ## The screen
 
 Settings gets a **Your List** tab in place of Connection. It says where the list is now, then offers two choices:

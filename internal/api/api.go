@@ -83,6 +83,16 @@ func Handler(svc *core.Service, opt Options) http.Handler {
 	both("POST /api/v1/sync/changes/{id}/retry", a.syncRetry)
 	both("POST /api/v1/sync/changes/{id}/discard", a.syncDiscard)
 
+	if m.Online {
+		// For a computer that uses the list on this server (internal/weblist).
+		tokenOnly("GET /api/v1/list", a.listInfo)
+		tokenOnly("GET /api/v1/list/export", a.exportList)
+		tokenOnly("POST /api/v1/list/import", a.importList)
+		tokenOnly("POST /api/v1/list/changes", a.listChanges)
+		tokenOnly("POST /api/v1/list/rows", a.listRows)
+		tokenOnly("POST /api/v1/list/changes/send", a.takeChange)
+	}
+
 	tokenOnly("POST /api/v1/auth/link", a.authLink)
 	tokenOnly("POST /api/v1/admin/shutdown", a.shutdown)
 	mux.HandleFunc("GET /auth", a.authRedeem)
@@ -122,6 +132,8 @@ func (a *api) fail(w http.ResponseWriter, err error) {
 		writeErr(w, http.StatusBadRequest, "invalid", ve.Field, ve.Message)
 	case errors.Is(err, core.ErrNotFound):
 		writeErr(w, http.StatusNotFound, "not_found", "", err.Error())
+	case errors.Is(err, core.ErrOtherVersion):
+		writeErr(w, http.StatusConflict, "other_version", "", err.Error())
 	case errors.Is(err, store.ErrNewerSchema):
 		writeErr(w, http.StatusServiceUnavailable, "database_unavailable", "", store.Explain(err, "").Message)
 	case store.IsUnavailable(err):

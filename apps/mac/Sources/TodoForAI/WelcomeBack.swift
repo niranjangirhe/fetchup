@@ -8,34 +8,33 @@ struct WelcomeBackStep: View {
     private var store: ListStore { .shared }
     @State private var problem: String?
 
-    private var place: String {
-        guard let s = state.status else { return "Looking for your list…" }
-        let count = store.phase == .ready ? ", \(Wording.count(store.openCount)) open" : ""
-        return (s.place == .online ? "Online at \(s.provider ?? s.database ?? "your database")" : "On this Mac") + count
+    private var text: String {
+        guard let s = state.status else { return "Fetchup was on this Mac before. Looking for your list…" }
+        let place = s.place == .online ? "Your list is online, at \(s.provider ?? s.database ?? "your database")" : "Your list is still here"
+        return "Fetchup was on this Mac before. " + place + (store.phase == .ready ? ", with \(Wording.count(store.openCount)) open." : ".")
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            SetupHeader(title: "Welcome back",
-                        text: "Fetchup was on this Mac before, and your list is still here.")
-            Form {
-                Section("Your list") { Text(place) }
-                if let problem {
-                    Section { Label(problem, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Theme.needs).textSelection(.enabled) }
-                }
+        SetupPage(picture: .back, title: "Welcome back", text: text) {
+            if let problem {
+                Label(problem, systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(Theme.needs)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .formStyle(.grouped)
-            .scrollContentBackground(.hidden)
-
-            HStack {
-                Button("Start Fresh…") { ask() }
-                Spacer()
-                if state.busy { ProgressView().controlSize(.small) }
-                Button("Use My Existing List") { finish() }
-                    .keyboardShortcut(.defaultAction)
-                    .prominentButton()
-            }
-            .disabled(state.busy || state.status == nil)
+        } note: {
+            EmptyView()
+        } buttons: {
+            Button("Start with an empty list…") { ask() }
+                .buttonStyle(.link)
+                .tint(Theme.link)
+                .disabled(state.busy || state.status == nil)
+            Spacer()
+            if state.busy { ProgressView().controlSize(.small) }
+            Button("Use My List") { finish() }
+                .keyboardShortcut(.defaultAction)
+                .prominentButton()
+                .disabled(state.busy || state.status == nil)
         }
         .onChange(of: nothingToKeep, initial: true) { if nothingToKeep { finish(fresh: true) } }
     }
@@ -70,7 +69,7 @@ struct WelcomeBackStep: View {
     static func warning(_ s: InstallStatus?) -> String {
         let local = "The list on this Mac is deleted, with all backups. This can't be undone."
         guard let s, s.onlineAddress != nil else { return local }
-        let online = "This Mac forgets the address of your online list. That list is not deleted: it stays in your database."
+        let online = "This Mac forgets the address of your online list. That list is not deleted: it stays online."
         return s.place == .online ? online + " A list on this Mac from before is deleted, with all backups, which can't be undone." : local + " " + online
     }
 
@@ -78,6 +77,6 @@ struct WelcomeBackStep: View {
         Installation.remember()
         // Setup was finished before and nothing changed: straight to the list.
         if !fresh, UserDefaults.standard.bool(forKey: SetupView.shownKey) { SetupView.finish() }
-        else { Pages.shared.setupStep = .computer }
+        else { Pages.shared.setupStep = .apps }
     }
 }

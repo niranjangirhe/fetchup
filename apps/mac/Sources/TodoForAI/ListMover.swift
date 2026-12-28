@@ -1,8 +1,9 @@
 import Observation
 import TodoCore
 
-/// Moving the list to another place: test it, ask, switch, and bring the
-/// to-dos along. Used by Settings › Your List and by setup.
+/// Moving the list to another place: the form for an online one, testing it,
+/// the question, switching, and bringing the to-dos along. Used by Settings ›
+/// Your List and by setup.
 @MainActor
 @Observable
 final class ListMover {
@@ -12,14 +13,24 @@ final class ListMover {
     }
 
     var target = DatabaseTarget()
+    /// The password was taken out of the address that was pasted.
+    var movedPassword = false
+    /// The form for an online list is open.
+    var connecting = false
     /// A move that was tested and waits for a yes.
     var confirm: Move?
-    /// How the last test or failed move went.
+    /// Why the last test or move didn't work.
     var result: Outcome?
-    /// How the last move went; stays until something else is chosen.
+    /// How the last move went; stays until something else is begun.
     var moved: Outcome?
-    private(set) var working = false
-    private(set) var copying = false
+    /// What is going on, or nil.
+    private(set) var doing: String?
+    var working: Bool { doing != nil }
+
+    private static let connectingText = "Connecting…"
+
+    /// A free host stops a server that nobody uses.
+    var mayBeAsleep: Bool { doing == Self.connectingText && connecting && target.kind == .webServer }
 
     private var state: AppState { .shared }
 
@@ -32,40 +43,62 @@ final class ListMover {
         }
     }
 
-    /// Tests a place and says how it went. Returns the number of to-dos
-    /// there, or nil if it can't be used.
-    func test(_ place: ListPlace) async -> Move? {
-        working = true
-        defer { working = false }
+    var canConnect: Bool { !working && !state.busy && state.status != nil && target.isReady(saved: state.status?.onlineAddress) }
+
+    /// "Set Up…" and "Change…": opens the form, with the address that is used
+    /// or was used before.
+    func begin() {
+        guard !working else { return }
+        result = nil
+        moved = nil
+        movedPassword = false
+        target = DatabaseTarget(address: state.status?.onlineAddress ?? "")
+        connecting = true
+    }
+
+    func cancel() {
+        guard !working else { return }
+        connecting = false
+        result = nil
+        target = DatabaseTarget()
+    }
+
+    /// The form's Connect. It asks only if the list in use has to-dos, or
+    /// can't be read, so that none are left behind silently, or if other
+    /// devices with an older version would lose the new list. The same list
+    /// with a new key or password needs no question.
+    func connect() async {
+        guard canConnect else { return }
+        let same = state.place == .online && !target.usesParts && target.address == state.status?.onlineAddress
+        guard let move = await prepare(.online) else { return }
+        var nothingLeft = false
+        if case .success(let a) = move.new { nothingLeft = (a.items ?? 0) + (a.skipped ?? 0) == 0 }
+        guard !move.upgrade, same || nothingLeft else {
+            confirm = move
+            return
+        }
+        guard await go(move, bring: false) else { return }
+        let n = move.items ?? 0
+        moved = .good("Connected. " + (n == 0 ? "This list has no to-dos yet." : "This list has \(Wording.toDos(n))."))
+    }
+
+    /// "Use the list on this Mac instead": always asks.
+    func switchBack() async {
+        guard !working else { return }
+        result = nil
+        confirm = await prepare(.thisMac)
+    }
+
+    private func test(_ place: ListPlace) async -> Move? {
+        doing = Self.connectingText
+        defer { doing = nil }
+        result = nil
         switch await state.testDatabase(place, place == .online ? target : nil) {
         case .success(let a):
-            let n = a.items ?? 0
-            if place == .online {
-                result = .good(n == 0 ? "Connected. This database has no to-dos yet." : "Connected. This database already has \(Wording.toDos(n)).")
-            }
-            return Move(to: place, items: n, provider: a.provider, upgrade: a.upgrade ?? false)
+            return Move(to: place, items: a.items ?? 0, provider: a.provider, upgrade: a.upgrade ?? false)
         case .failure(let p):
             result = .bad(p)
             return nil
-        }
-    }
-
-    /// Tests a place, counts what could come along, and asks.
-    func ask(_ place: ListPlace) async {
-        confirm = await prepare(place)
-    }
-
-    /// For setup: asks only if the list in use has to-dos, or can't be read,
-    /// so that none are left behind silently, or if other devices with an
-    /// older version would lose the new list.
-    func askIfNeeded(_ place: ListPlace) async {
-        guard let move = await prepare(place) else { return }
-        if !move.upgrade, case .success(let a) = move.new, (a.items ?? 0) + (a.skipped ?? 0) == 0 {
-            guard await go(move, bring: false) else { return }
-            let n = move.items ?? 0
-            moved = .good(n == 0 ? "This is a new list, with no to-dos yet." : "This list already has \(Wording.toDos(n)).")
-        } else {
-            confirm = move
         }
     }
 
@@ -75,26 +108,28 @@ final class ListMover {
         guard var move = await test(place) else { return nil }
         // The same place with another address: nothing comes along.
         guard place != state.place else { return move }
-        working = true
+        doing = "Counting your to-dos…"
         move.new = await state.countNew(for: place, place == .online ? target : nil)
-        working = false
+        doing = nil
         return move
     }
 
     /// Returns whether the list was switched.
     @discardableResult
     func go(_ move: Move, bring: Bool, leaveUnsent: Bool = false) async -> Bool {
-        working = true
+        doing = "Switching…"
         moved = nil
-        defer { working = false }
+        defer { doing = nil }
         switch await state.useDatabase(move.to, move.to == .online ? target : nil, leaveUnsent: leaveUnsent, upgrade: move.upgrade) {
         case .success:
-            target = DatabaseTarget(address: state.status?.onlineAddress ?? "")
+            target = DatabaseTarget()
             result = nil
+            connecting = false
             if bring { await copyAlong() } else { moved = .good("Switched. Nothing was copied.") }
             return true
         case .failure(let p) where p.isUnsent:
             result = nil
+            connecting = false  // the question is drawn in the window, which a sheet would cover
             return await withCheckedContinuation { done in
                 unsentAnswer = done
                 Sheets.shared.mainQuestion = Confirmation(
@@ -117,8 +152,8 @@ final class ListMover {
     /// After a move: brings the to-dos that the list in use doesn't have yet.
     func copyAlong() async {
         guard let from = Self.other(state) else { return }
-        copying = true
-        defer { copying = false }
+        doing = "Copying your to-dos…"
+        defer { doing = nil }
         switch await state.copyList(from: from, dryRun: false) {
         case .success(let a): moved = .good("Switched, and copied \(Wording.toDos(a.items ?? 0)).")
         case .failure(let p): moved = .bad(p)

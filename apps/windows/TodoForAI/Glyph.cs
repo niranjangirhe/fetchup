@@ -63,11 +63,11 @@ public sealed class Glyph : FrameworkElement
 /// peeking over a to-do, as in apps/mac/Icon/icon-small.svg.</summary>
 public sealed class Logo : FrameworkElement
 {
-    static readonly Brush Fur = Frozen("#E3B178"), Ears = Frozen("#8A5A34"), Ink = Frozen("#26231F"), Green = Frozen("#3F9D6C");
+    internal static readonly Brush Fur = Frozen("#E3B178"), Ears = Frozen("#8A5A34"), Ink = Frozen("#26231F"), Green = Frozen("#3F9D6C");
 
     static readonly Pen Outline = Round(Ink, 4), Check = Round(Green, 6);
 
-    static readonly Geometry
+    internal static readonly Geometry
         Head = Shape("M32 4C45 4 52 11 52 22 52 35 44 42 32 42 20 42 12 35 12 22 12 11 19 4 32 4Z"),
         LeftEar = Shape("M20 6C9 3 3 12 3 23 3 31 6 36 10 36 16 36 16 27 17 20 18 15 22 12 20 6Z"),
         RightEar = Shape("M44 6C55 3 61 12 61 23 61 31 58 36 54 36 48 36 48 27 47 20 46 15 42 12 44 6Z"),
@@ -80,7 +80,7 @@ public sealed class Logo : FrameworkElement
         return b;
     }
 
-    static Pen Round(Brush brush, double width)
+    internal static Pen Round(Brush brush, double width)
     {
         var p = new Pen(brush, width) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round };
         p.Freeze();
@@ -117,6 +117,27 @@ public sealed class Logo : FrameworkElement
         dc.DrawRoundedRectangle(Fur, Outline, new Rect(6, 31, 12, 14), 6, 6);
         dc.DrawRoundedRectangle(Fur, Outline, new Rect(46, 31, 12, 14), 6, 6);
         dc.DrawGeometry(null, Check, Tick);
+        dc.Pop();
+    }
+}
+
+/// <summary>The dog's head alone, large, as it looks over the list in the
+/// setup window.</summary>
+public sealed class DogHead : FrameworkElement
+{
+    static readonly Pen Outline = Logo.Round(Logo.Ink, 1.5);
+
+    protected override Size MeasureOverride(Size availableSize) => new(168, 118);
+
+    protected override void OnRender(DrawingContext dc)
+    {
+        dc.PushTransform(new ScaleTransform(168 / 64.0, 168 / 64.0));
+        dc.DrawGeometry(Logo.Fur, Outline, Logo.Head);
+        dc.DrawGeometry(Logo.Ears, Outline, Logo.LeftEar);
+        dc.DrawGeometry(Logo.Ears, Outline, Logo.RightEar);
+        dc.DrawEllipse(Logo.Ink, null, new Point(25.5, 19), 2.7, 2.7);
+        dc.DrawEllipse(Logo.Ink, null, new Point(38.5, 19), 2.7, 2.7);
+        dc.DrawEllipse(Logo.Ink, null, new Point(32, 27.5), 4.4, 3.3);
         dc.Pop();
     }
 }

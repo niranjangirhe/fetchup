@@ -45,7 +45,7 @@ func CopyList(ctx context.Context, src, dst *store.DB, dryRun bool) (*CopyResult
 			if !dryRun {
 				return errors.New("there is no list to copy to")
 			}
-			c := copier{from: from, res: res, dryRun: true, used: map[string]bool{}}
+			c := copier{from: dbSource{from}, res: res, dryRun: true, used: map[string]bool{}}
 			return c.run(ctx)
 		}
 		return dst.Write(ctx, func(to querier) error {
@@ -54,17 +54,7 @@ func CopyList(ctx context.Context, src, dst *store.DB, dryRun bool) (*CopyResult
 			} else if same {
 				return ErrSameDatabase
 			}
-			c := copier{from: from, to: to, res: res, dryRun: dryRun, used: map[string]bool{}}
-			if err := c.run(ctx); err != nil {
-				return err
-			}
-			if dryRun {
-				return errDryRun // undoes the transaction
-			}
-			if res.Items == 0 {
-				return nil
-			}
-			return notify(ctx, to, notice{Event: Event{Type: EventListChanged, At: time.Now().UTC()}})
+			return copyInto(ctx, dbSource{from}, to, res, dryRun)
 		})
 	})
 	if err != nil && !errors.Is(err, errDryRun) {
@@ -73,8 +63,37 @@ func CopyList(ctx context.Context, src, dst *store.DB, dryRun bool) (*CopyResult
 	return res, nil
 }
 
+// copyInto copies in the transaction to, and tells the servers of that list.
+func copyInto(ctx context.Context, from source, to querier, res *CopyResult, dryRun bool) error {
+	c := copier{from: from, to: to, res: res, dryRun: dryRun, used: map[string]bool{}}
+	if err := c.run(ctx); err != nil {
+		return err
+	}
+	if dryRun {
+		return errDryRun // undoes the transaction
+	}
+	if res.Items == 0 {
+		return nil
+	}
+	return notify(ctx, to, notice{Event: Event{Type: EventListChanged, At: time.Now().UTC()}})
+}
+
+// source is the list that is copied from: a database, or one that came over
+// the internet (List).
+type source interface {
+	// ids of all items, oldest first.
+	ids(ctx context.Context) ([]string, error)
+	// contents is contentsOf the items in ids.
+	contents(ctx context.Context, ids []string) (map[string]string, error)
+	projects(ctx context.Context) ([]Project, error)
+	// each hands on the rows of a table that belong to the items in ids, in
+	// portions.
+	each(ctx context.Context, table string, ids []string, fn func([]jsonRow) error) error
+}
+
 type copier struct {
-	from, to querier // to is nil if there is no list yet
+	from     source
+	to       querier // nil if there is no list yet
 	res      *CopyResult
 	dryRun   bool
 	projects map[string]string // id in the source → id in the destination
@@ -115,7 +134,7 @@ func contentsOf(ctx context.Context, q querier, ids []string) (map[string]string
 type jsonRow = map[string]json.RawMessage
 
 func (c *copier) run(ctx context.Context) error {
-	ids, err := stringsOf(ctx, c.from, `SELECT id FROM todo_for_ai.items ORDER BY created_at, id`)
+	ids, err := c.from.ids(ctx)
 	if err != nil {
 		return fmt.Errorf("read the list to copy: %w", err)
 	}
@@ -156,11 +175,7 @@ func (c *copier) copyLinks(ctx context.Context) error {
 	if c.dryRun || len(c.fresh) == 0 {
 		return nil
 	}
-	err := c.each(ctx, `
-		WITH f AS (`+idList+` AS id)
-		SELECT row_to_json(t)::text FROM todo_for_ai.links t
-		WHERE from_id IN (SELECT id FROM f) OR to_id IN (SELECT id FROM f)
-		ORDER BY created_at, from_id, to_id`, c.fresh,
+	err := c.from.each(ctx, "links", c.fresh,
 		func(rows []jsonRow) error {
 			_, err := c.to.ExecContext(ctx, `
 				INSERT INTO todo_for_ai.links
@@ -180,20 +195,8 @@ func (c *copier) copyLinks(ctx context.Context) error {
 // destination: the one with the same git remote, else the same id, else new.
 func (c *copier) copyProjects(ctx context.Context) error {
 	c.projects = map[string]string{}
-	rows, err := c.from.QueryContext(ctx, `SELECT id, name, COALESCE(git_remote, ''), created_at FROM todo_for_ai.projects ORDER BY created_at, id`)
+	all, err := c.from.projects(ctx)
 	if err != nil {
-		return err
-	}
-	defer rows.Close()
-	var all []Project
-	for rows.Next() {
-		var p Project
-		if err := rows.Scan(&p.ID, &p.Name, &p.GitRemote, &p.CreatedAt); err != nil {
-			return err
-		}
-		all = append(all, p)
-	}
-	if err := rows.Err(); err != nil {
 		return err
 	}
 	for _, p := range all {
@@ -236,7 +239,7 @@ func (c *copier) copyBatch(ctx context.Context, ids []string) error {
 		}
 	}
 	if len(c.same) > 0 && len(missing) > 0 {
-		here, err := contentsOf(ctx, c.from, missing)
+		here, err := c.from.contents(ctx, missing)
 		if err != nil {
 			return err
 		}
@@ -255,7 +258,7 @@ func (c *copier) copyBatch(ctx context.Context, ids []string) error {
 	}
 
 	added := map[string]bool{}
-	err = c.each(ctx, `SELECT row_to_json(t)::text FROM todo_for_ai.items t WHERE id IN (`+idList+`) ORDER BY created_at, id`, missing,
+	err = c.from.each(ctx, "items", missing,
 		func(rows []jsonRow) error {
 			projectOf := map[string]string{}
 			for _, r := range rows {
@@ -311,37 +314,29 @@ func (c *copier) copyBatch(ctx context.Context, ids []string) error {
 		return nil
 	}
 	c.fresh = append(c.fresh, fresh...)
-	children := []struct{ read, write string }{
-		{`SELECT row_to_json(t)::text FROM todo_for_ai.context_versions t WHERE item_id IN (` + idList + `) ORDER BY item_id, version`,
-			`INSERT INTO todo_for_ai.context_versions
+	children := []struct{ table, write string }{
+		{"context_versions", `INSERT INTO todo_for_ai.context_versions
 			 SELECT * FROM json_populate_recordset(NULL::todo_for_ai.context_versions, ?::json)`},
 		// New ids, given in the order of the old ones.
-		{`SELECT row_to_json(t)::text FROM todo_for_ai.progress t WHERE item_id IN (` + idList + `) ORDER BY id`,
-			`INSERT INTO todo_for_ai.progress (item_id, at, author, step, note)
+		{"progress", `INSERT INTO todo_for_ai.progress (item_id, at, author, step, note)
 			 SELECT item_id, at, author, step, note
 			 FROM json_populate_recordset(NULL::todo_for_ai.progress, ?::json) ORDER BY id`},
-		{`SELECT row_to_json(t)::text FROM todo_for_ai.tags t WHERE item_id IN (` + idList + `) ORDER BY item_id, tag`,
-			`INSERT INTO todo_for_ai.tags
+		{"tags", `INSERT INTO todo_for_ai.tags
 			 SELECT * FROM json_populate_recordset(NULL::todo_for_ai.tags, ?::json)`},
-		{`SELECT row_to_json(t)::text FROM todo_for_ai.questions t WHERE item_id IN (` + idList + `) ORDER BY asked_at, id`,
-			`INSERT INTO todo_for_ai.questions
+		{"questions", `INSERT INTO todo_for_ai.questions
 			 SELECT * FROM json_populate_recordset(NULL::todo_for_ai.questions, ?::json)
 			 ON CONFLICT (id) DO NOTHING`},
 	}
 	for _, t := range children {
-		if err := c.each(ctx, t.read, fresh, func(rows []jsonRow) error {
+		if err := c.from.each(ctx, t.table, fresh, func(rows []jsonRow) error {
 			_, err := c.to.ExecContext(ctx, t.write, toJSON(rows))
 			return err
 		}); err != nil {
 			return err
 		}
 	}
-	return c.index(ctx, fresh)
-}
-
-// index writes the search rows, like syncSearch but many at a time.
-func (c *copier) index(ctx context.Context, ids []string) error {
-	return c.each(ctx, indexSQL, ids, func(rows []jsonRow) error { return writeIndex(ctx, c.to, rows) })
+	// The search rows, like syncSearch but many at a time.
+	return c.from.each(ctx, "index", fresh, func(rows []jsonRow) error { return writeIndex(ctx, c.to, rows) })
 }
 
 // Index writes the search rows of the items in ids, which must be there.
@@ -395,9 +390,51 @@ func writeIndex(ctx context.Context, to querier, rows []jsonRow) error {
 	return err
 }
 
-// each reads rows of the source as JSON and hands them on in portions.
-func (c *copier) each(ctx context.Context, query string, ids []string, fn func([]jsonRow) error) error {
-	rows, err := c.from.QueryContext(ctx, query, toJSON(ids))
+// dbSource is a list in a database, read in one transaction.
+type dbSource struct{ q querier }
+
+func (s dbSource) ids(ctx context.Context) ([]string, error) {
+	return stringsOf(ctx, s.q, `SELECT id FROM todo_for_ai.items ORDER BY created_at, id`)
+}
+
+func (s dbSource) contents(ctx context.Context, ids []string) (map[string]string, error) {
+	return contentsOf(ctx, s.q, ids)
+}
+
+func (s dbSource) projects(ctx context.Context) ([]Project, error) {
+	rows, err := s.q.QueryContext(ctx, `SELECT id, name, COALESCE(git_remote, ''), created_at FROM todo_for_ai.projects ORDER BY created_at, id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var all []Project
+	for rows.Next() {
+		var p Project
+		if err := rows.Scan(&p.ID, &p.Name, &p.GitRemote, &p.CreatedAt); err != nil {
+			return nil, err
+		}
+		all = append(all, p)
+	}
+	return all, rows.Err()
+}
+
+// copySQL reads the rows of each table that belong to some items.
+var copySQL = map[string]string{
+	"items":            `SELECT row_to_json(t)::text FROM todo_for_ai.items t WHERE id IN (` + idList + `) ORDER BY created_at, id`,
+	"context_versions": `SELECT row_to_json(t)::text FROM todo_for_ai.context_versions t WHERE item_id IN (` + idList + `) ORDER BY item_id, version`,
+	"progress":         `SELECT row_to_json(t)::text FROM todo_for_ai.progress t WHERE item_id IN (` + idList + `) ORDER BY id`,
+	"tags":             `SELECT row_to_json(t)::text FROM todo_for_ai.tags t WHERE item_id IN (` + idList + `) ORDER BY item_id, tag`,
+	"questions":        `SELECT row_to_json(t)::text FROM todo_for_ai.questions t WHERE item_id IN (` + idList + `) ORDER BY asked_at, id`,
+	"links": `
+		WITH f AS (` + idList + ` AS id)
+		SELECT row_to_json(t)::text FROM todo_for_ai.links t
+		WHERE from_id IN (SELECT id FROM f) OR to_id IN (SELECT id FROM f)
+		ORDER BY created_at, from_id, to_id`,
+	"index": indexSQL,
+}
+
+func (s dbSource) each(ctx context.Context, table string, ids []string, fn func([]jsonRow) error) error {
+	rows, err := s.q.QueryContext(ctx, copySQL[table], toJSON(ids))
 	if err != nil {
 		return err
 	}

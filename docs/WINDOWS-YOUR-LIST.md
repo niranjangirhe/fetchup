@@ -2,10 +2,12 @@
 
 The Windows app has these settings since 2026-12-23: Settings › Your list. They do the same as the ones on the Mac and are not released yet; the next release brings both. To-do: `td_dwx17n`.
 
+The screens were redesigned on 2026-12-28; see [DATABASE-SETTINGS-PLAN.md](DATABASE-SETTINGS-PLAN.md#since-2026-12-28). "How it is built" is up to date. "What the screen does" and the pictures show the version before.
+
 ## How it is built
 
-- `Core/YourListModel.cs` has everything the tab says and does, without WPF, so the app tests cover it (`YourListTests.cs`). `Core/ListPlace.cs` has the two places and their wording.
-- `YourListPage.xaml` is the tab. The last step of `SetupWindow.xaml` shows the same page with `IsSetup`: no copying from other lists, and it only asks if the list in use has to-dos (`AskIfNeeded`). An empty list on this PC links to the tab with Online chosen. `MoveDialog.xaml` is the question before a switch, drawn over the settings or setup window. Enter switches and Esc cancels.
+- `Core/YourListModel.cs` has everything the page and its dialogs say and do, without WPF, so the app tests cover it (`YourListTests.cs`). `Core/ListPlace.cs` has the two places, and tells from an address whether it is a web server or a database.
+- `YourListPage.xaml` is the page. `ListDialog.xaml` is what lies over the settings or setup window: the form for an online list, the question before a switch, and copying from another list. Enter goes ahead and Esc cancels. `ConnectForm.xaml` is the form itself, which setup shows as a page.
 - `AppState.cs` runs the commands below, one at a time. Status checks and the list window pause while it switches.
 - `Hub.cs` identifies the list by server address and database, because the address stays the same after a switch.
 - The server doesn't ask an online database by itself whether it is still there, so that one which sleeps when unused can sleep. The app asks when the settings or list window gets the focus.

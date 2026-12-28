@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"reflect"
@@ -298,5 +299,52 @@ func TestCopyRefusesTheSameDatabase(t *testing.T) {
 		if _, err := CopyList(context.Background(), a, b, dryRun); !errors.Is(err, ErrSameDatabase) {
 			t.Errorf("dry run %v: %v, want ErrSameDatabase", dryRun, err)
 		}
+	}
+}
+
+// A list that goes over the internet arrives like one that is copied from
+// database to database.
+func TestExportImport(t *testing.T) {
+	ctx := context.Background()
+	s, src := openList(t, pgtest.NewDatabase(t))
+	d, dst := openList(t, pgtest.NewDatabase(t))
+	fill(t, s)
+	exported, err := s.Export(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := json.Marshal(exported)
+	if err != nil {
+		t.Fatal(err)
+	}
+	send := func(dryRun bool) (*CopyResult, error) {
+		var l List
+		if err := json.Unmarshal(b, &l); err != nil {
+			t.Fatal(err)
+		}
+		return d.Import(ctx, &l, dryRun)
+	}
+	want := CopyResult{Items: 5, Projects: 2}
+	if res, err := send(true); err != nil || *res != want || len(contents(t, dst)) != 0 {
+		t.Fatalf("dry run: %+v, %v", res, err)
+	}
+	if res, err := send(false); err != nil || *res != want {
+		t.Fatalf("import: %+v, %v", res, err)
+	}
+	if !reflect.DeepEqual(contents(t, dst), contents(t, src)) {
+		t.Error("the copy differs from the source")
+	}
+	if res, err := send(false); err != nil || *res != (CopyResult{Skipped: 5}) {
+		t.Fatalf("again: %+v, %v", res, err)
+	}
+	if info, err := d.Info(ctx); err != nil || info.Items != 5 {
+		t.Errorf("info = %+v, %v", info, err)
+	}
+	exported.Schema++
+	if _, err := d.Import(ctx, exported, false); !errors.Is(err, ErrOtherVersion) {
+		t.Errorf("another version: %v", err)
+	}
+	if res, err := ImportList(ctx, &List{Schema: exported.Schema - 1}, nil, true); err != nil || res.Items != 0 {
+		t.Errorf("an empty list: %+v, %v", res, err)
 	}
 }

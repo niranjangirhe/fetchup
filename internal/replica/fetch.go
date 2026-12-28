@@ -37,65 +37,6 @@ func readState(ctx context.Context, q store.Querier) (st state, err error) {
 	return st, err
 }
 
-// changesSQL asks for everything that changed, in one statement: that takes
-// one round trip and sees one moment. Parameters: the id of the list the
-// copy is of, the last change it has, twice, the ids of what else to send
-// (see fetchOnce), the changes from our queue that may be online by now, and
-// the highest progress id.
-//
-// The changes start over, from 0, if it is another list by now, such as a
-// restored backup, or an earlier state of the same one.
-//
-// Of a changed to-do nearly all of its history is here already, and that
-// never changes. So of old steps and old versions of the context it only
-// returns the keys (see missing).
-//
-// ord puts what others refer to first.
-const changesSQL = `
-	WITH r AS MATERIALIZED (
-	    SELECT list_id, last_change, (SELECT version FROM todo_for_ai.schema_version) AS schema,
-	           CASE WHEN list_id = ? AND last_change >= ?::bigint THEN ?::bigint ELSE 0 END AS since
-	    FROM todo_for_ai.list_state
-	), n AS (
-	    SELECT CASE WHEN since = 0 THEN (SELECT count(*) FROM todo_for_ai.items) + (SELECT count(*) FROM todo_for_ai.context_versions)
-	        + (SELECT count(*) FROM todo_for_ai.progress) END AS total FROM r
-	), c AS MATERIALIZED (
-	    SELECT kind, id FROM todo_for_ai.changes WHERE change > (SELECT since FROM r) AND NOT (deleted AND (SELECT since FROM r) = 0)
-	    UNION
-	    SELECT CASE WHEN id LIKE 'pr\_%' THEN 'project' ELSE 'item' END, id FROM json_array_elements_text(?::json) id
-	), ours AS (
-	    SELECT json_array_elements_text(?::json) AS id
-	), i AS MATERIALIZED (
-	    SELECT i.id, i.updated_at, (SELECT since FROM r) = 0 AS whole
-	    FROM todo_for_ai.items i JOIN c ON c.kind = 'item' AND c.id = i.id
-	)
-	SELECT name, data FROM (
-	    SELECT 0 AS ord, 'head' AS name, row_to_json(h)::text AS data FROM (SELECT * FROM r, n) h
-	    UNION ALL
-	    SELECT 1, 'changed', json_build_object('id', c.id)::text FROM c
-	    UNION ALL
-	    SELECT 1, 'applied', json_build_object('id', o.id)::text FROM todo_for_ai.applied_ops o WHERE o.id IN (SELECT id FROM ours)
-	    UNION ALL
-	    SELECT 2, 'projects', row_to_json(t)::text FROM todo_for_ai.projects t JOIN c ON c.kind = 'project' AND c.id = t.id
-	    UNION ALL
-	    SELECT 3, 'items', row_to_json(t)::text FROM todo_for_ai.items t JOIN i ON i.id = t.id
-	    UNION ALL
-	    SELECT 4, 'context_versions', CASE WHEN i.whole OR t.created_at >= i.updated_at THEN row_to_json(t)
-	        ELSE json_build_object('item_id', t.item_id, 'version', t.version, 'created_at', t.created_at, 'sum', md5(t.body)) END::text
-	    FROM todo_for_ai.context_versions t JOIN i ON i.id = t.item_id
-	    UNION ALL
-	    SELECT 5, 'progress', CASE WHEN i.whole OR t.id > ?::bigint THEN row_to_json(t)
-	        ELSE json_build_object('id', t.id) END::text
-	    FROM todo_for_ai.progress t JOIN i ON i.id = t.item_id
-	    UNION ALL
-	    SELECT 6, 'tags', row_to_json(t)::text FROM todo_for_ai.tags t JOIN i ON i.id = t.item_id
-	    UNION ALL
-	    SELECT 7, 'questions', row_to_json(t)::text FROM todo_for_ai.questions t JOIN i ON i.id = t.item_id
-	    UNION ALL
-	    SELECT 8, 'links', row_to_json(t)::text FROM todo_for_ai.links t
-	    WHERE t.from_id IN (SELECT id FROM i) OR t.to_id IN (SELECT id FROM i)
-	) x ORDER BY ord, name`
-
 // tables of the list, in the order in which they are filled.
 var tables = []string{"projects", "items", "context_versions", "progress", "tags", "questions", "links"}
 
@@ -126,7 +67,7 @@ func (c *Copy) fetch(ctx context.Context, whole bool) (got fetched, err error) {
 	}
 	// Somebody deletes a lot right now: follow asks again soon.
 	var pe *pgconn.PgError
-	if errors.As(err, &pe) && !store.IsUnavailable(err) && c.newerOnline(ctx) {
+	if errors.As(err, &pe) && !store.IsUnavailable(err) && c.online.Newer(ctx) {
 		return got, store.ErrNewerSchema // the question didn't fit its tables
 	}
 	var bad *applyError
@@ -135,12 +76,6 @@ func (c *Copy) fetch(ctx context.Context, whole bool) (got fetched, err error) {
 		return c.fetchOnce(ctx, true)
 	}
 	return got, err
-}
-
-func (c *Copy) newerOnline(ctx context.Context) bool {
-	var v int
-	err := c.online.Reader().QueryRowContext(ctx, `SELECT version FROM todo_for_ai.schema_version`).Scan(&v)
-	return err == nil && v > store.LatestVersion()
 }
 
 // applyError is a failure to store something here, not to get it.
@@ -161,7 +96,7 @@ func here(err error) error {
 
 // explain is store.Explain, also for what went wrong on this computer.
 func (c *Copy) explain(err error) *store.Problem {
-	p := store.Explain(err, c.address) // nil without an error
+	p := c.online.Explain(err) // nil without an error
 	var local *applyError
 	if store.IsFull(err) && errors.As(err, &local) {
 		p.Message = "The disk of this computer is full. Make some room, and syncing goes on by itself."
@@ -239,30 +174,16 @@ func (c *Copy) ask(ctx context.Context, have state, q queue, step int64) (*answe
 	defer answered()
 	ans := &answer{rows: map[string][]json.RawMessage{}}
 	err := func() error {
-		if err := c.online.Ready(ctx); err != nil {
-			return err
-		}
-		alive()
-		rows, err := c.online.Reader().QueryContext(ctx, changesSQL, have.list, have.last, have.last, list(q.keys()), list(q.ids()), step)
+		n := 0
+		err := c.online.Changes(ctx, Question{List: have.list, Last: have.last, Keys: q.keys(), Ops: q.ids(), Step: step}, alive,
+			func(name string, data []byte) error {
+				if ans.Total > 0 {
+					c.setPercent(min(99, 100*n/ans.Total))
+				}
+				n++
+				return ans.add(name, data)
+			})
 		if err != nil {
-			return err
-		}
-		defer rows.Close()
-		for n := 0; rows.Next(); n++ {
-			alive()
-			if ans.Total > 0 {
-				c.setPercent(min(99, 100*n/ans.Total))
-			}
-			var name string
-			var data []byte
-			if err := rows.Scan(&name, &data); err != nil {
-				return err
-			}
-			if err := ans.add(name, data); err != nil {
-				return err
-			}
-		}
-		if err := rows.Err(); err != nil {
 			return err
 		}
 		if ans.List == "" {
@@ -354,19 +275,16 @@ const versionKeys = `json_to_recordset(?::json) AS k(item_id text, version integ
 // the keys of and that aren't in the copy.
 func (c *Copy) askMissing(ctx context.Context, alive func(), ans *answer) error {
 	for _, m := range []struct {
-		table         string
-		keys          []json.RawMessage
-		local, online string
+		table string
+		keys  []json.RawMessage
+		local string
 	}{
 		{"context_versions", ans.oldVersions,
 			`SELECT json_build_object('item_id', k.item_id, 'version', k.version, 'created_at', k.created_at, 'sum', k.sum)::text FROM ` + versionKeys + `
 			 WHERE NOT EXISTS (SELECT 1 FROM todo_for_ai.context_versions t
-			     WHERE t.item_id = k.item_id AND t.version = k.version AND t.created_at = k.created_at AND md5(t.body) = k.sum)`,
-			`SELECT row_to_json(t)::text FROM todo_for_ai.context_versions t JOIN ` + versionKeys + `
-			 ON t.item_id = k.item_id AND t.version = k.version AND t.created_at = k.created_at`},
+			     WHERE t.item_id = k.item_id AND t.version = k.version AND t.created_at = k.created_at AND md5(t.body) = k.sum)`},
 		{"progress", ans.oldSteps,
-			`SELECT k FROM json_array_elements_text(?::json) k WHERE NOT EXISTS (SELECT 1 FROM todo_for_ai.progress t WHERE t.id = k::bigint)`,
-			`SELECT row_to_json(t)::text FROM todo_for_ai.progress t WHERE t.id IN (SELECT k::bigint FROM json_array_elements_text(?::json) k)`},
+			`SELECT k FROM json_array_elements_text(?::json) k WHERE NOT EXISTS (SELECT 1 FROM todo_for_ai.progress t WHERE t.id = k::bigint)`},
 	} {
 		if len(m.keys) == 0 {
 			continue
@@ -378,7 +296,7 @@ func (c *Copy) askMissing(ctx context.Context, alive func(), ans *answer) error 
 		if len(want) == 0 {
 			continue
 		}
-		got, err := texts(ctx, c.online.Reader(), alive, m.online, list(want))
+		got, err := c.online.Rows(ctx, m.table, want, alive)
 		if err != nil {
 			return err
 		}

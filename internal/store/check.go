@@ -26,6 +26,15 @@ type Problem struct {
 	err     error
 }
 
+// NewProblem is a Problem because of err.
+func NewProblem(code, message string, err error) *Problem {
+	p := &Problem{Code: code, Message: message, err: err}
+	if err != nil {
+		p.Detail = err.Error()
+	}
+	return p
+}
+
 func (p *Problem) Error() string { return p.Message }
 func (p *Problem) Unwrap() error { return p.err }
 

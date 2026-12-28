@@ -16,17 +16,8 @@ public static class ListPlaces
     public static ListPlace From(string? database) =>
         database is null or "" or "local" ? ListPlace.ThisPc : ListPlace.Online;
 
-    public static string Title(this ListPlace p) => p switch
-    {
-        ListPlace.ThisPc => "Only on this PC",
-        _ => "Online, for all your devices",
-    };
-
-    public static string Explanation(this ListPlace p) => p switch
-    {
-        ListPlace.ThisPc => "Your list stays on this computer. Nothing to set up.",
-        _ => "Your list is kept in an online database you own, so your other computers can use it too.",
-    };
+    /// <summary>In the tray icon's menu.</summary>
+    public static string Title(this ListPlace p) => p == ListPlace.ThisPc ? "On this PC" : "Online";
 
     /// <summary>Inside a sentence: "They are safe in the list on this PC".</summary>
     public static string Phrase(this ListPlace p) => p switch
@@ -46,6 +37,10 @@ public sealed record ListStatus(ListPlace Place, bool Running, string? Database 
     string? OnlineAddress = null, string? Problem = null, string? ProblemDetail = null)
 {
     public bool IsFine => Running && Problem == null;
+
+    /// <summary>The online list is on Fetchup's web version on a host, not in
+    /// a database.</summary>
+    public bool IsOnWebServer => DatabaseTarget.KindOf(OnlineAddress ?? "") == TargetKind.WebServer;
 
     /// <summary>The user's list that isn't in use: on this PC, or online if
     /// one was used before.</summary>
@@ -67,10 +62,14 @@ public sealed record DatabaseAnswer(bool Ok, int Items = 0, int Skipped = 0, int
     public static DatabaseAnswer Failed(string message) => new(false, Message: message);
 }
 
-/// <summary>An online database as typed in: its address, or its parts.</summary>
+public enum TargetKind { Unknown, WebServer, Database }
+
+/// <summary>An online list as typed in: the address of a web server or of a
+/// database, or the parts of the latter. Which of them it is shows from the
+/// address, so nobody has to know the difference first.</summary>
 public sealed class DatabaseTarget : Observable
 {
-    bool usesParts;
+    bool usesParts, secretMoved;
     string address = "", host = "", port = "", database = "", user = "", password = "";
 
     public DatabaseTarget(string? savedAddress = null)
@@ -82,8 +81,44 @@ public sealed class DatabaseTarget : Observable
     /// <summary>The address whose password `todo` has.</summary>
     public string SavedAddress { get; }
 
-    public bool UsesParts { get => usesParts; set { if (Set(ref usesParts, value)) { Raise(nameof(IsWhole)); Raise(nameof(PasswordHint)); } } }
-    public bool IsWhole { get => !usesParts; set => UsesParts = !value; }
+    public bool UsesParts { get => usesParts; set { if (Set(ref usesParts, value)) RaiseKind(); } }
+    public bool IsWhole => !usesParts;
+
+    public TargetKind Kind => usesParts ? TargetKind.Database : KindOf(address);
+    public bool IsUnknown => Kind == TargetKind.Unknown;
+    public bool IsKnown => !IsUnknown;
+    public bool IsWebServer => Kind == TargetKind.WebServer;
+    public bool IsDatabase => Kind == TargetKind.Database;
+    /// <summary>A database whose address was recognised.</summary>
+    public bool IsDatabaseAddress => IsDatabase && !usesParts;
+
+    /// <summary>The same rules as `todo` (internal/weblist, Is).</summary>
+    public static TargetKind KindOf(string address)
+    {
+        var s = address.Trim();
+        if (s.StartsWith("psql ", StringComparison.Ordinal)) return TargetKind.Database;
+        var at = s.IndexOf("://", StringComparison.Ordinal);
+        if (at >= 0)
+        {
+            if (s.Length == at + 3) return TargetKind.Unknown; // still typing
+            return s[..at].Trim('\'', '"').ToLowerInvariant() switch
+            {
+                "https" or "http" => TargetKind.WebServer,
+                "postgresql" or "postgres" => TargetKind.Database,
+                _ => TargetKind.Unknown,
+            };
+        }
+        var host = s.Split('/')[0];
+        return host.Contains('.') && !host.EndsWith('.') && host.IndexOfAny([' ', '@', '\'', '"', '=']) < 0
+            ? TargetKind.WebServer : TargetKind.Unknown;
+    }
+
+    void RaiseKind()
+    {
+        foreach (var n in new[] { nameof(IsWhole), nameof(Kind), nameof(IsUnknown), nameof(IsKnown), nameof(IsWebServer), nameof(IsDatabase),
+                     nameof(IsDatabaseAddress), nameof(SecretLabel), nameof(SecretHelp), nameof(HasSecretHelp), nameof(PasswordHint) })
+            Raise(n);
+    }
 
     public string Address
     {
@@ -96,7 +131,8 @@ public sealed class DatabaseTarget : Observable
             // that stays is the same as before.
             if (shown != value) Raise(nameof(Address));
             if (secret != null) Password = secret;
-            Raise(nameof(PasswordHint));
+            secretMoved = secret != null || (secretMoved && password.Length > 0);
+            RaiseKind();
         }
     }
 
@@ -108,10 +144,19 @@ public sealed class DatabaseTarget : Observable
 
     public bool IsEmpty => (usesParts ? host : address).Trim().Length == 0;
 
-    public string PasswordHint =>
-        usesParts ? ""
-        : !IsEmpty && address == SavedAddress ? "Saved (leave empty to keep)"
-        : "Moves here when you paste the address";
+    /// <summary>`todo` has the key or password for this address.</summary>
+    bool IsSaved => !usesParts && !IsEmpty && address == SavedAddress;
+
+    /// <summary>There is enough to try it. Of a database in parts `todo` may
+    /// know the password, and says so if not.</summary>
+    public bool IsReady => IsKnown && !IsEmpty && (password.Length > 0 || IsSaved || usesParts);
+
+    public string PasswordHint => IsSaved ? "Saved (leave empty to keep)" : "";
+    public string SecretLabel => IsWebServer ? "Access key" : "Password";
+    public string SecretHelp =>
+        IsWebServer ? "The key you use to sign in on that page."
+        : IsDatabaseAddress && secretMoved ? "Taken out of the address you pasted, so nobody can read it on your screen." : "";
+    public bool HasSecretHelp => SecretHelp.Length > 0;
 
     /// <summary>What `todo … --stdin` reads.</summary>
     public string Json

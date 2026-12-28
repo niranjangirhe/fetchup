@@ -107,7 +107,7 @@ public sealed class TrayIcon : IDisposable
         menu.Items.Add(Entry("Open in browser", () => Hub.Shared.OpenInBrowser()));
 
         menu.Items.Add(new Separator());
-        var agents = new MenuItem { Header = "Agents" };
+        var agents = new MenuItem { Header = "AI apps" };
         foreach (var agent in s?.Agents ?? [])
         {
             var item = Entry(AgentLabel(agent), () => state.SetAgent(agent, !agent.Configured), agent.Problem ?? agent.ConfigPath);
@@ -125,7 +125,9 @@ public sealed class TrayIcon : IDisposable
             var item = Entry(place.Title() + (s?.Place == place ? "" : "…"), () =>
             {
                 AppWindows.ShowSettings(SettingsTab.YourList);
-                Hub.Shared.YourList.Choose(place);
+                if (s?.Place == place) return;
+                if (place == ListPlace.Online) Hub.Shared.YourList.BeginConnect();
+                else _ = Hub.Shared.YourList.SwitchBack();
             });
             item.IsChecked = s?.Place == place;
             places.Items.Add(item);

@@ -83,7 +83,9 @@ One independent to-do per platform: `td_2c88hf` (Mac), `td_zsezjz` (Windows), `t
 
 Left for later: selecting several to-dos, saved views, sorting, tag filters, starting an agent from the app.
 
-Not drawn yet: Settings (`td_dwx17n`), loading, the edit form, and the empty and offline states on Windows and web.
+Settings and setup were redesigned on 2026-12-28: [DATABASE-SETTINGS-PLAN.md](DATABASE-SETTINGS-PLAN.md#since-2026-12-28).
+
+Not drawn yet: loading, the edit form, and the empty and offline states on Windows and web.
 
 ## Decided on 2026-12-22
 

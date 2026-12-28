@@ -204,6 +204,7 @@ private func asked(_ id: String, _ text: String, _ status: String = "open", answ
         #expect(Wording.who(item("blocked", [entry("pulled")]), me: "niranjan") == "Claude Code")
         #expect(Names.author(me, me: "niranjan") == "You")
         #expect(Names.friendly("some-new-agent") == "some-new-agent")
+        #expect(Names.friendly("claude-desktop") == "Claude Chat")
     }
 
     @Test func times() throws {
@@ -558,6 +559,8 @@ struct Server {
         #expect(Wording.anyOf(["A", "B", "C"]) == "A, B or C")
         #expect(Wording.tryItOut(agents: ["Codex"]).contains("a new chat in Codex."))
         #expect(Wording.tryItOut(agents: []).hasPrefix("Connect an agent"))
+        #expect(Wording.reopen(apps: ["Claude"]) == "Quit Claude, then open it again")
+        #expect(Wording.reopen(apps: ["Claude", "Codex", "Antigravity"]) == "Quit Claude, Codex and Antigravity, then open them again")
     }
 }
 
@@ -632,6 +635,63 @@ struct Server {
         t.usesParts = true
         t.host = "h"; t.user = "u"; t.password = "p"; t.port = "6543"
         #expect(try object(t) == ["host": "h", "user": "u", "database": "", "password": "p", "port": 6543])
+    }
+
+    @Test func kindFromTheAddress() {
+        for (address, kind) in [
+            ("https://list.onrender.com", TargetKind.webServer), (" HTTPS://list.onrender.com/items/td_abc123 ", .webServer),
+            ("list.onrender.com", .webServer), ("list.onrender.com/mcp", .webServer),
+            ("postgresql://me:x@db.example.com/list", .database), ("psql 'postgresql://me@db.example.com/list'", .database),
+            ("https://", .unknown), ("list.", .unknown), ("me@db.example.com", .unknown), ("", .unknown),
+        ] {
+            #expect(DatabaseTarget.kind(of: address) == kind, "\(address)")
+        }
+    }
+
+    @Test func enoughToTry() {
+        let web = "https://list.onrender.com"
+        var t = DatabaseTarget(address: web)
+        #expect(!t.isReady(saved: nil))
+        #expect(t.isReady(saved: web))  // `todo` has the key
+        t.password = "key"
+        #expect(t.isReady(saved: nil))
+        t.address = "list"
+        #expect(!t.isReady(saved: nil))
+        t = DatabaseTarget()
+        t.usesParts = true
+        #expect(!t.isReady(saved: nil) && t.kind == .database)
+        t.host = "h"
+        #expect(t.isReady(saved: nil))
+    }
+}
+
+/// Claude's chat and Claude Code are one app for people.
+@Suite struct AppsInSettings {
+    private let code = AgentStatus(agent: "claude-code", name: "Claude Code", installed: true, configured: true)
+    private let chat = AgentStatus(agent: "claude-desktop", name: "Claude Chat", installed: true, configured: false)
+    private let ide = AgentStatus(agent: "antigravity-ide", name: "Antigravity IDE", installed: true, configured: true)
+
+    @Test func groups() {
+        let groups = AgentGroup.from([code, chat, AgentStatus(agent: "codex", name: "Codex", installed: false, configured: false), ide,
+                                      AgentStatus(agent: "new-one", name: "New One", installed: true, configured: false)])
+        #expect(groups.map(\.name) == ["Claude", "Antigravity IDE", "New One"])
+        #expect(AgentGroup.notHere([code, chat]) == "Codex and Antigravity")
+        #expect(AgentGroup.notHere([]) == "Claude, Codex and Antigravity")
+        #expect(AgentGroup.from(nil).isEmpty)
+        #expect(groups[1].says(toReopen: []) == "Connected")
+        #expect(groups[1].names(of: groups[1].members) == "")
+    }
+
+    @Test func says() {
+        let claude = AgentGroup.from([code, chat])[0]
+        #expect(claude.hasParts && claude.isOn)
+        #expect(claude.names(of: claude.members) == "Chat and Claude Code")
+        #expect(claude.says(toReopen: []) == "Only Claude Code")
+        #expect(claude.toSwitch(on: true) == [chat] && claude.toSwitch(on: false) == [code])
+        #expect(claude.says(toReopen: ["claude-code"]) == "Quit Claude and open it again to finish")
+        #expect(claude.isWarning(toReopen: ["claude-code"]) && !claude.isWarning(toReopen: ["claude-desktop"]))
+        #expect(AgentGroup.from([chat])[0].says(toReopen: []) == "Not connected")
+        #expect(AgentGroup.from([code])[0].says(toReopen: []) == "Claude Code")
     }
 }
 

@@ -44,7 +44,7 @@ Usage:
   todo mcp [--agent name]                   MCP over stdio for agents; forwards to the server
   todo open [item-id] [--print]             open the web viewer (signs the browser in)
   todo add <title> [--summary …] [--json]   add a to-do
-  todo setup <agent|all>                    add the MCP bridge to Claude Code, Codex, Antigravity
+  todo setup <agent|all>                    add the MCP bridge to Claude Code, Claude Chat, Codex, Antigravity
   todo status [--json]                      server, database and agents
   todo config show | set | test …           database, user name
   todo copy --from local|online             copy to-dos from another list of yours
@@ -189,9 +189,14 @@ func serve(ctx context.Context, home string, args []string) (err error) {
 	if config.HomeOverride() == "" {
 		go renameAgentEntries(log) // `claude mcp` can take seconds
 	}
-	closeDatabase := serveDatabase(ctx, cfg, gate, opt, log, func(ctx context.Context) (*store.DB, api.Sync, func(), error) {
-		return openDatabase(ctx, home, cfg, log)
-	})
+	var closeDatabase func()
+	if cfg.OnWebServer() {
+		closeDatabase = serveWebList(ctx, home, cfg, gate, opt, log)
+	} else {
+		closeDatabase = serveDatabase(ctx, cfg, gate, opt, log, func(ctx context.Context) (*store.DB, api.Sync, func(), error) {
+			return openDatabase(ctx, home, cfg, log)
+		})
+	}
 	err = server.Serve(ctx, ln, gate, log)
 	shutdown()
 	closeDatabase()

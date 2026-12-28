@@ -41,7 +41,7 @@ func TestResetStartsWithAnEmptyList(t *testing.T) {
 	}
 
 	out, ok := p.run("", "reset", "--yes")
-	if !ok || !strings.Contains(out, "empty list") || !strings.Contains(out, "stays in your database") {
+	if !ok || !strings.Contains(out, "empty list") || !strings.Contains(out, "stays there") {
 		t.Fatalf("reset: %v, %s", ok, out)
 	}
 	if a := p.json("", "config", "test", "database", "local"); !a.OK || a.Items != 0 {

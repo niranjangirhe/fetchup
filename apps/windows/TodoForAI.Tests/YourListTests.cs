@@ -82,7 +82,7 @@ static class YourListTests
     static void Targets()
     {
         var t = new DatabaseTarget();
-        Check(t.IsEmpty && t.IsWhole);
+        Check(t.IsEmpty && t.IsWhole && t.IsUnknown && !t.IsReady);
         var raised = 0;
         t.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(t.Address)) raised++; };
         t.Address = "postgresql://me:p%40ss@db.example.com/x?sslmode=require";
@@ -119,7 +119,33 @@ static class YourListTests
         t = new DatabaseTarget(Address);
         Same(t.PasswordHint, "Saved (leave empty to keep)");
         t.Address += "y";
-        Same(t.PasswordHint, "Moves here when you paste the address");
+        Same(t.PasswordHint, "");
+
+        // What it is shows from the address: the same rules as in `todo`.
+        foreach (var (address, kind) in new[]
+                 {
+                     ("https://list.onrender.com", TargetKind.WebServer), (" HTTPS://list.onrender.com/items/td_abc123 ", TargetKind.WebServer),
+                     ("list.onrender.com", TargetKind.WebServer), ("list.onrender.com/mcp", TargetKind.WebServer),
+                     ("postgresql://me:x@db.example.com/list", TargetKind.Database), ("psql 'postgresql://me@db.example.com/list'", TargetKind.Database),
+                     ("https://", TargetKind.Unknown), ("list.", TargetKind.Unknown), ("me@db.example.com", TargetKind.Unknown), ("", TargetKind.Unknown),
+                 })
+            Same(DatabaseTarget.KindOf(address), kind, address);
+        t = new DatabaseTarget { Address = "https://list.onrender.com" };
+        Check(t.IsWebServer && t.IsKnown && !t.IsReady && t.HasSecretHelp);
+        Same(t.SecretLabel, "Access key");
+        t.Password = "key";
+        Check(t.IsReady);
+        Same(t.Json, """{"address":"https://list.onrender.com","password":"key"}""");
+        t = new DatabaseTarget { Address = Address };
+        Check(t.IsDatabaseAddress && !t.HasSecretHelp && !t.IsReady);
+        Same(t.SecretLabel, "Password");
+        t.Address = "postgresql://me:pw@db.example.com/x";
+        Check(t.IsReady && t.SecretHelp.StartsWith("Taken out of the address"));
+        t.UsesParts = true;
+        Check(t.IsDatabase && !t.IsDatabaseAddress && !t.IsReady && !t.HasSecretHelp);
+        t.Host = "h";
+        Check(t.IsReady);
+        Check(new DatabaseTarget(Address).IsReady, "a saved password is enough");
     }
 
     static void Status()
@@ -127,7 +153,7 @@ static class YourListTests
         var f = new FakeLists();
         var m = new YourListModel(f, () => false);
         Same(m.StatusNotice.Text, "Checking…");
-        Check(!m.IsFree && !m.ShowsCopy);
+        Check(!m.IsFree && !m.ShowsThisPc && !m.ShowsOnline);
         Same(ListPlaces.From("local"), ListPlace.ThisPc);
         Same(ListPlaces.From(null), ListPlace.ThisPc);
         Same(ListPlaces.From("db.example.com"), ListPlace.Online);
@@ -142,15 +168,15 @@ static class YourListTests
         }
         var pc = new ListStatus(ListPlace.ThisPc, true);
         var online = pc with { Place = ListPlace.Online, Database = "db.example.com", Provider = "Neon" };
-        Says(pc, true, "Your list is on this PC.", "Only this computer can use it.", "");
-        Says(pc with { Running = false }, false, "Your list is stopped.", "Agents can’t save or read to-dos until you start it again. Nothing was lost.", "Start");
+        Says(pc, true, "Your list is on this PC", "Only this computer can use it.", "");
+        Says(pc with { Running = false }, false, "Your list is stopped", "Your AI apps can’t use it until you start it again. Nothing was lost.", "Start");
         _ = m.StatusNotice.Press();
         Same(f.Take(), "start");
-        Says(online, true, "Your list is online, in Neon.", "Connected to db.example.com.", "");
-        Says(online with { Provider = null }, true, "Your list is online.", "Connected to db.example.com.", "");
-        Says(online with { Problem = "It doesn't answer.", ProblemDetail = "dial tcp" }, false, "Can’t open your online list.",
+        Says(online, true, "Your list is online", "In Neon, at db.example.com.", "");
+        Says(online with { Provider = null }, true, "Your list is online", "At db.example.com.", "");
+        Says(online with { Problem = "It doesn't answer.", ProblemDetail = "dial tcp" }, false, "Can’t open your online list",
             "It doesn't answer. It keeps trying, and nothing was lost.", "Try again");
-        Check(m.StatusNotice.HasDetail && m.ShowsMeanwhile);
+        Check(m.StatusNotice.HasDetail && m.ShowsOnline && m.SwitchBackText.StartsWith("You can use it meanwhile"));
         // The same news again keeps the notice, with its open details.
         var notice = m.StatusNotice;
         notice.ShowsDetail = true;
@@ -169,65 +195,78 @@ static class YourListTests
     {
         var f = new FakeLists();
         var m = f.Open();
-        Check(m.Places[0].IsChosen && m.Places[0].IsInUse && !m.ShowsThisPc && m.ShowsCopy);
-        m.Places[1].IsChosen = true;
+        Check(m.ShowsThisPc && !m.ShowsOnline && !m.IsConnecting);
+        m.BeginConnect();
         Same(m.Choice, ListPlace.Online);
-        Check(!m.Places[0].IsChosen && m.Places[0].IsInUse && m.ShowsOnline && !m.ShowsCopy && !m.CanUseOnline);
+        Check(m.ShowsConnect && !m.CanConnect);
         m.Target.Address = "postgresql://me:secret@db.example.com/x";
-        Check(m.CanUseOnline);
+        Check(m.CanConnect);
         f.Answers["count Online"] = new(true, Items: 3);
-        await m.Ask();
+        await m.Connect();
         Same(f.Take(), "test Online, count Online");
         Check(f.LastJson.Contains("secret"));
         var q = m.Question!;
-        Same(q.Heading, "Switch to the online list?");
+        Same(q.Heading, "Bring your 3 to-dos along?");
         Same(q.There, "The online list is empty.");
-        Same(q.BringTitle, "Bring my 3 to-dos along");
-        Same(q.Button, "Switch and copy");
-        Check(q.CanBring && q.Bring && !q.Leave);
-        // The places can't be changed under the question.
-        m.Choose(ListPlace.ThisPc);
+        Same((q.Button, q.OtherButton), ("Bring them along", "Start empty"));
+        Check(q.CanBring && q.Bring && !m.ShowsConnect);
+        // Nothing else can be begun under the question.
+        await m.SwitchBack();
         Same(m.Choice, ListPlace.Online);
         m.Cancel();
-        Check(!m.HasQuestion && f.Take() == "" && f.Now.Place == ListPlace.ThisPc);
+        Check(!m.HasQuestion && f.Take() == "" && f.Now.Place == ListPlace.ThisPc && m.ShowsConnect, "back in the form");
 
-        await m.Ask();
+        await m.Connect();
         f.Take();
         f.Answers["copy ThisPc"] = new(true, Items: 3);
         f.Gate = new();
         var go = m.Go();
         Same(m.Working, "Switching…");
-        Check(!m.CanChoose && !m.IsFree && !m.HasQuestion);
-        m.Choose(ListPlace.ThisPc);
-        Same(m.Choice, ListPlace.Online);
+        Check(!m.CanChoose && !m.IsFree && !m.HasQuestion && !m.ShowsWorking, "the form shows it");
+        m.CancelConnect();
+        Check(m.IsConnecting);
         f.Gate.SetResult(); f.Gate = null;
         await go;
         Same(f.Take(), "use Online, copy ThisPc");
         Same(m.Moved!.Text, "Switched, and copied 3 to-dos.");
-        Check(m.HasMoved && m.ShowsSaved && m.Places[1].IsInUse && m.IsFree && !m.HasResult);
+        Check(m.HasMoved && m.ShowsOnline && !m.IsConnecting && m.IsFree && !m.HasResult);
         Same(m.Target.Password, "", "the password is forgotten");
         Same(m.Target.PasswordHint, "Saved (leave empty to keep)");
-        m.Choose(ListPlace.ThisPc);
-        Check(!m.HasMoved && m.ShowsThisPc);
+        Same(m.SavedTitle, "Address and password");
+        m.BeginConnect();
+        Check(!m.HasMoved && m.IsConnecting);
+        m.CancelConnect();
+        Same(m.Choice, ListPlace.Online);
     }
 
     static async Task SwitchOnly()
     {
         var f = new FakeLists { Now = new(ListPlace.Online, true, "db.example.com", null, Address) };
         var m = f.Open();
-        m.Choose(ListPlace.ThisPc);
         f.Answers["test ThisPc"] = new(true, Items: 5);
         f.Answers["count ThisPc"] = new(true, Items: 2);
-        await m.Ask();
+        await m.SwitchBack();
         Check(!m.HasResult, "nothing to say about this PC's own list");
         Check(!m.Question!.Bring, "not chosen beforehand for an unrelated list");
-        Same(m.Question.LeaveTitle, "Only switch");
-        Same(m.Question.Button, "Switch");
+        Same((m.Question.Button, m.Question.OtherButton), ("Only switch", "Bring them along"));
         f.Take();
         await m.Go();
         Same(f.Take(), "use ThisPc");
         Same(m.Moved!.Text, "Switched. Nothing was copied.");
         Same(m.Current, ListPlace.ThisPc);
+
+        // The other answer; and Cancel leaves all as it is.
+        f = new FakeLists { Now = new(ListPlace.Online, true, "db.example.com", null, Address) };
+        m = f.Open();
+        f.Answers["count ThisPc"] = new(true, Items: 2);
+        f.Answers["test ThisPc"] = new(true, Items: 5);
+        await m.SwitchBack();
+        m.Cancel();
+        Check(m.Choice == ListPlace.Online && !m.HasQuestion);
+        await m.SwitchBack();
+        f.Take();
+        await m.Go(other: true);
+        Same(f.Take(), "use ThisPc, copy Online");
     }
 
     static async Task InSetup()
@@ -235,41 +274,43 @@ static class YourListTests
         // Nothing to leave behind: switches without a question.
         var f = new FakeLists();
         var m = f.Open();
-        m.Choose(ListPlace.Online);
+        m.BeginConnect();
         m.Target.Address = Address;
+        m.Target.Password = "x";
         f.Answers["test Online"] = new(true, Items: 12);
-        await m.AskIfNeeded();
+        await m.Connect();
         Same(f.Take(), "test Online, count Online, use Online");
         Check(!m.HasQuestion && m.HasMoved && m.Current == ListPlace.Online);
-        Same(m.Moved!.Text, "This list already has 12 to-dos.");
+        Same(m.Moved!.Text, "Connected. This list has 12 to-dos.");
 
         // A connection that fails keeps what was typed.
         f = new FakeLists();
         m = f.Open();
-        m.Choose(ListPlace.Online);
+        m.BeginConnect();
         m.Target.Address = Address;
         m.Target.Password = "x";
         f.Answers["test Online"] = new(false, Message: "It doesn’t answer.");
-        await m.AskIfNeeded();
+        await m.Connect();
         Same(f.Take(), "test Online");
         Check(m.HasResult && m.Target.Address == Address && m.Target.Password == "x" && m.Current == ListPlace.ThisPc);
         f.Answers.Clear();
         f.Answers["use Online"] = new(false, Message: "It stopped.");
-        await m.AskIfNeeded();
+        await m.Connect();
         Check(m.Result!.Text == "It stopped." && !m.HasMoved && m.Current == ListPlace.ThisPc);
         f.Answers.Clear();
-        await m.AskIfNeeded();
-        Same(m.Moved!.Text, "This is a new list, with no to-dos yet.");
+        await m.Connect();
+        Same(m.Moved!.Text, "Connected. This list has no to-dos yet.");
 
         // To-dos here, all there already, or unreadable: asks.
         foreach (var count in new DatabaseAnswer[] { new(true, Items: 2), new(true, Skipped: 2), new(false, Message: "no") })
         {
             f = new FakeLists();
             m = f.Open();
-            m.Choose(ListPlace.Online);
+            m.BeginConnect();
             m.Target.Address = Address;
+        m.Target.Password = "x";
             f.Answers["count Online"] = count;
-            await m.AskIfNeeded();
+            await m.Connect();
             Check(m.HasQuestion && m.Current == ListPlace.ThisPc);
         }
 
@@ -277,24 +318,27 @@ static class YourListTests
         // leave behind.
         f = new FakeLists();
         m = f.Open();
-        m.Choose(ListPlace.Online);
+        m.BeginConnect();
         m.Target.Address = Address;
+        m.Target.Password = "x";
         f.Answers["test Online"] = new(true, Items: 3, Upgrade: true);
-        await m.AskIfNeeded();
+        await m.Connect();
         Check(m.HasQuestion && m.Question!.Upgrades && m.Current == ListPlace.ThisPc);
         Check(m.Question!.UpgradeText.Contains("older versions can’t open it"));
         m.Cancel();
         f.Answers["count Online"] = new(false, Message: "older");
-        await m.AskIfNeeded();
+        await m.Connect();
         Check(m.Question!.Nothing.Contains("switch first") && !m.Question.CanBring);
         f.Take();
         await m.Go();
         Same(f.Take(), "use Online upgrading");
         f = new FakeLists();
         m = f.Open();
-        m.Choose(ListPlace.Online);
+        m.BeginConnect();
         m.Target.Address = Address;
-        await m.Ask();
+        m.Target.Password = "x";
+        f.Answers["count Online"] = new(true, Items: 1);
+        await m.Connect();
         Check(!m.Question!.Upgrades);
 
         // Settings and setup are both open: closing one keeps the other's.
@@ -310,33 +354,32 @@ static class YourListTests
     {
         var f = new FakeLists();
         var m = f.Open();
-        m.Choose(ListPlace.Online);
-        await m.Ask(); // nothing typed: the buttons are off, but Ask only tests
-        f.Take();
-        m.Cancel();
+        m.BeginConnect();
+        await m.Connect(); // nothing typed
+        Same(f.Take(), "");
         m.Target.Address = Address;
+        m.Target.Password = "x";
+        f.Answers["count Online"] = new(true, Items: 1);
         f.Answers["test Online"] = new(false, Code: "wrong_password", Message: "The password is wrong.", Detail: "FATAL: 28P01");
-        await m.Ask();
+        await m.Connect();
         Same(f.Take(), "test Online");
         Check(!m.HasQuestion);
         Same(m.Result!.Text, "The password is wrong.");
         Same(m.Result.Then, "Nothing changed; you are still using the same list.");
         Same(m.Result.Detail, "FATAL: 28P01");
-        m.Target.Password = "x";
+        m.Target.Password = "y";
         Check(!m.HasResult, "typing takes the result away");
         f.Answers["test Online"] = new(true, Items: 24);
-        await m.Test();
-        Same(m.Result!.Text, "Connected. This database already has 24 to-dos.");
         f.Answers["use Online"] = new(false, Message: "The database stopped answering.");
-        await m.Ask();
+        await m.Connect();
         await m.Go();
         Same(m.Result!.Text, "The database stopped answering.");
-        Check(m.Current == ListPlace.ThisPc && m.Choice == ListPlace.Online && !m.HasMoved && m.IsFree);
+        Check(m.Current == ListPlace.ThisPc && m.ShowsConnect && !m.ShowsResult && !m.HasMoved && m.IsFree);
         Same(m.Target.Address, Address, "what was typed stays");
-        Same(m.Target.Password, "x");
+        Same(m.Target.Password, "y");
         // The own to-dos can't be read: say so, and switch without them.
         f.Answers["count Online"] = new(false, Message: "no");
-        await m.Ask();
+        await m.Connect();
         Check(!m.Question!.CanBring && m.Question.Nothing.StartsWith("Your to-dos in the list on this PC can’t be read right now"));
     }
 
@@ -344,12 +387,13 @@ static class YourListTests
     {
         var f = new FakeLists();
         var m = f.Open();
-        m.Choose(ListPlace.Online);
+        m.BeginConnect();
         m.Target.Address = Address;
+        m.Target.Password = "x";
         f.Answers["count Online"] = new(true, Items: 1);
         f.Answers["copy ThisPc"] = new(false, Message: "The database stopped answering.", Detail: "EOF");
-        await m.Ask();
-        Same(m.Question!.BringTitle, "Bring my to-do along");
+        await m.Connect();
+        Same((m.Question!.Heading, m.Question.Button), ("Bring your to-do along?", "Bring it along"));
         f.Take();
         await m.Go();
         Same(m.Moved!.Text, "The list was switched, but your to-dos weren’t copied. They are safe in the list on this PC. The database stopped answering.");
@@ -362,25 +406,40 @@ static class YourListTests
 
     static async Task ChangeSaved()
     {
-        var f = new FakeLists { Now = new(ListPlace.Online, true, "db.example.com", null, Address) };
+        const string web = "https://list.example.com";
+        var f = new FakeLists { Now = new(ListPlace.Online, true, "list.example.com", null, web) };
         var m = f.Open();
-        Check(m.ShowsSaved && !m.ShowsOnline);
-        m.ChangeSaved();
-        Check(!m.ShowsSaved && m.ShowsOnline && m.CanCancelChange);
-        Same(m.Target.Address, Address);
+        Same(m.SavedTitle, "Address and access key");
+        m.BeginConnect();
+        Same(m.Target.Address, web);
+        Check(m.CanConnect, "the saved key is enough");
         m.Target.Password = "new";
         m.SetStatus(f.Now, false); // the check every 15 seconds
         Same(m.Target.Password, "new");
-        Check(m.ShowsOnline);
-        m.CancelChange();
-        Check(m.ShowsSaved);
-        m.ChangeSaved();
+        m.CancelConnect();
+        Check(!m.IsConnecting);
+        m.BeginConnect();
         Same(m.Target.Password, "");
-        await m.Ask();
+        // The same list with a new key: nothing to ask.
+        m.Target.Password = "new";
+        f.Answers["test Online"] = new(true, Items: 4);
+        f.Gate = new();
+        var connecting = m.Connect();
+        Check(m.HasWorkingThen && m.WorkingThen.Contains("asleep"));
+        f.Gate.SetResult(); f.Gate = null;
+        await connecting;
+        Same(f.Take(), "test Online, use Online");
+        Check(!m.HasQuestion && !m.IsConnecting && m.HasMoved);
+        // Another online list: says what happens to this one.
+        m.BeginConnect();
+        m.Target.Address = Address;
+        m.Target.Password = "x";
+        await m.Connect();
         Same(f.Take(), "test Online");
         Same(m.Question!.Nothing, "Nothing is copied by switching. The list you use now stays as it is.");
+        Same((m.Question.Heading, m.Question.Button), ("Use the online list?", "Switch"));
         await m.Go();
-        Check(m.ShowsSaved && !m.CanCancelChange && m.HasMoved);
+        Check(!m.IsConnecting && m.HasMoved);
     }
 
     static async Task Offer()
@@ -454,18 +513,19 @@ static class YourListTests
     {
         var f = new FakeLists();
         var m = f.Open();
-        m.Choose(ListPlace.Online);
+        m.BeginConnect();
         m.Target.Address = Address;
         m.Target.Password = "secret";
         m.Closed();
-        Check(m.Choice == ListPlace.ThisPc && m.Target.Password == "" && m.Target.IsEmpty);
+        Check(m.Choice == ListPlace.ThisPc && !m.IsConnecting && m.Target.Password == "" && m.Target.IsEmpty);
         // Closed while it switches: the result is there the next time.
         m.Opened();
-        m.Choose(ListPlace.Online);
+        m.BeginConnect();
         m.Target.Address = Address;
+        m.Target.Password = "x";
         f.Answers["count Online"] = new(true, Items: 2);
         f.Answers["copy ThisPc"] = new(false, Message: "It stopped.");
-        await m.Ask();
+        await m.Connect();
         f.Gate = new();
         var go = m.Go();
         m.Closed();
@@ -481,14 +541,13 @@ static class YourListTests
     {
         var f = new FakeLists { Now = new ListStatus(ListPlace.Online, true, "db.example.com", "Neon", Address) };
         var m = f.Open();
-        m.Choose(ListPlace.ThisPc);
         f.Answers["use ThisPc"] = new DatabaseAnswer(false, Code: "unsent", Message: "3 changes made on this computer aren’t online yet.");
-        await m.Ask();
+        await m.SwitchBack();
         f.Take();
         await m.Go();
         Same(f.Take(), "use ThisPc");
         Same(m.Current, ListPlace.Online);
-        Check(m.Result is { IsGood: false, HasButton: true, CanPress: true, Button: "Switch anyway" } r && r.Text.StartsWith("3 changes"));
+        Check(m.ShowsResult && m.Result is { IsGood: false, HasButton: true, CanPress: true, Button: "Switch anyway" } r && r.Text.StartsWith("3 changes"));
         await m.Result!.Press();
         Check(f.Take().StartsWith("use ThisPc anyway"));
         Same(m.Current, ListPlace.ThisPc);
@@ -503,12 +562,11 @@ static class YourListTests
         var m = new YourListModel(new FakeLists(), () => false, s);
         m.SetStatus(new ListStatus(ListPlace.Online, true, "db.example.com", "Neon", Address), false);
         Check(!m.ShowsSync && !s.HasLine && !s.IsOn && !s.CanSync);
-        Same(m.StatusNotice.Text, "Connected to db.example.com.");
+        Same(m.StatusNotice.Text, "In Neon, at db.example.com.");
 
         s.Show(Read("""{"on":true,"state":"synced","waiting":0,"synced_at":"2026-12-25T11:59:50Z","needs_you":[]}"""));
         Check(m.ShowsSync && !s.HasLine && s.CanSync && s.CanDownload && !s.IsTrouble);
         Same(s.Heading, "Synced just now");
-        Same(m.StatusNotice.Text, "It is kept at db.example.com.");
 
         s.Show(Read("""{"on":true,"state":"offline","waiting":3,"line":"Offline. 3 changes will sync later.","problem":"No answer.","needs_you":[]}"""));
         Same(s.Line, "Offline. 3 changes will sync later.");
@@ -545,16 +603,17 @@ static class YourListTests
         MoveQuestion Q(int items, int fresh, int skipped) => new(ListPlace.Online, ListPlace.ThisPc, items, new DatabaseAnswer(true, fresh, skipped));
         var q = Q(4, 1, 3);
         Check(q.Bring);
-        Same(q.BringTitle, "Bring my new to-do along");
-        Same(q.BringText, "It is copied, and also stays in your online list. 3 more are already there and aren’t copied again.");
-        Same(q.LeaveText, "Your to-dos stay in your online list. You can copy them later.");
-        q.Leave = true;
-        Same(q.Button, "Switch");
-        Same(Q(4, 2, 1).BringTitle, "Bring my 2 new to-dos along");
+        Same(q.Heading, "Bring your new to-do along?");
+        Same(q.Text, "The list on this PC has 4 to-dos. It can be copied there, and also stays in your online list. 3 more are already there and aren’t copied again.");
+        Same((q.Button, q.OtherButton), ("Bring it along", "Only switch"));
+        q.Bring = false;
+        Same(q.Button, "Only switch");
+        Same(Q(4, 2, 1).Heading, "Bring your 2 new to-dos along?");
+        Same(Q(4, 0, 4).Heading, "Use the list on this PC?");
         Same(Q(4, 0, 4).Nothing, "Everything in your online list is already there, so there is nothing to copy.");
         Same(Q(4, 0, 0).Nothing, "Your current list has no to-dos to bring along.");
         Same(Q(1, 0, 0).There, "The list on this PC has 1 to-do.");
-        Same(Q(0, 2, 0).LeaveTitle, "Start with an empty list");
+        Same(Q(0, 2, 0).LeaveButton, "Start empty");
     }
 
     /// <summary>The list window during a switch.</summary>

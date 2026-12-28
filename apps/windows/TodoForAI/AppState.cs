@@ -272,8 +272,29 @@ public sealed class AppState : IListWork
     }
 
     /// <summary>Adds or removes the Fetchup bridge in an agent's config.</summary>
-    public Task SetAgent(AgentStatus agent, bool enabled) =>
-        Perform(enabled ? ["setup", agent.Agent] : ["setup", "--remove", agent.Agent]);
+    public Task SetAgent(AgentStatus agent, bool enabled) => SetAgents([agent], enabled);
+
+    /// <summary>Agents that were connected while they may have been open:
+    /// they load Fetchup when they are opened the next time.</summary>
+    public HashSet<string> ToReopen { get; } = [];
+
+    /// <summary>The same for several. Named one by one, not `todo setup all`,
+    /// which would also rewrite agents already set up, including one the user
+    /// pointed at a server URL on purpose.</summary>
+    public async Task SetAgents(IReadOnlyList<AgentStatus> agents, bool enabled)
+    {
+        if (agents.Count == 0) return;
+        var ids = agents.Select(a => a.Agent).ToList();
+        var added = agents.Where(a => !a.Configured).Select(a => a.Agent).ToList();
+        await Perform([.. enabled ? new[] { "setup" } : ["setup", "--remove"], .. ids]);
+        if (LastError != null) return;
+        if (enabled) ToReopen.UnionWith(added);
+        else ToReopen.ExceptWith(ids);
+        Touch();
+    }
+
+    /// <summary>Has the windows drawn again.</summary>
+    public void Touch() => Changed?.Invoke();
 
     // Quit leaves the server running for agents; stopping is separate (Mac Q4).
     public async Task StopServer()
@@ -302,16 +323,6 @@ public sealed class AppState : IListWork
         : Fallback && StartupEntry.IsOn ? "Yes, through this app (Windows didn't allow a scheduled task)"
         : Fallback ? "No, only when you open this app (Windows didn't allow a scheduled task)"
         : "No";
-
-    /// <summary>Sets up these agents. Named one by one, not `todo setup
-    /// all`, which would also rewrite agents already set up, including one
-    /// the user pointed at a server URL on purpose.</summary>
-    public async Task SetUpAgents(IReadOnlyList<AgentStatus> agents)
-    {
-        if (agents.Count == 0) return;
-        await Perform(["setup", .. agents.Select(a => a.Agent)]);
-        if (LastError == null) Note("Agents set up.");
-    }
 
     // Where the list is (IListWork, behind Settings › Your list)
 

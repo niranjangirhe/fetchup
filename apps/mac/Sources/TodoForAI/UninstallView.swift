@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Settings > General > Uninstall… (docs/MAC-APP-PLAN.md B4): confirm,
+/// Settings > Advanced > Uninstall… (docs/MAC-APP-PLAN.md B4): confirm,
 /// undo everything the app set up, then move the app to the Trash and quit.
 struct UninstallSheet: View {
     @Environment(AppState.self) private var state
@@ -30,7 +30,7 @@ struct UninstallSheet: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("This removes:")
                 Text("• the server, and both entries in Login Items")
-                Text("• Fetchup from Claude Code, Codex and Antigravity")
+                Text("• Fetchup from Claude Code, Claude Chat, Codex and Antigravity")
                 Text("• the todo command (an admin password may be needed)")
                 Text("• the app, which goes to the Trash")
             }
@@ -38,7 +38,7 @@ struct UninstallSheet: View {
 
             Picker("Your list", selection: $deleteData) {
                 Text("Keep my list").tag(false)
-                Text("Delete everything").tag(true)
+                Text("Delete the list on this Mac too").tag(true)
             }
             .pickerStyle(.radioGroup)
             .labelsHidden()
@@ -87,7 +87,7 @@ struct UninstallSheet: View {
             return "Your list and settings stay in \(state.status?.dataFolder ?? "the data folder"). If you install the app again, it asks whether to use them."
         }
         let local = "Deletes the list on this Mac, settings and logs. This can't be undone."
-        return online ? local + " Your online list is not deleted: it stays in your database." : local
+        return online ? local + " Your online list is not deleted: it stays online." : local
     }
 
     @ViewBuilder

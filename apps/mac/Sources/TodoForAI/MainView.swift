@@ -54,7 +54,7 @@ struct MainView: View {
             case .problem(let message):
                 StateScreen(symbol: "exclamationmark.triangle", title: "Can’t open your list", text: message) {
                     tryAgain
-                    Button("Settings") { Windows.shared.showSettings(tab: state.place == .online ? .list : .general) }
+                    Button("Settings") { Windows.shared.showSettings(tab: .list) }
                         .buttonStyle(.link).tint(Theme.link)
                 }
             }

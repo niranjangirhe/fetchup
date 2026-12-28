@@ -93,7 +93,7 @@ public partial class App : Application
         e.Handled = true;
         if (mistakes == 1)
             Dispatcher.BeginInvoke(() => AppDialog.Tell(null, "Something went wrong in Fetchup",
-                "Your to-dos are safe.\n\n" + e.Exception.Message + "\n\nThe details are in logs\\app.log in the data folder (Settings, General, Data)."));
+                "Your to-dos are safe.\n\n" + e.Exception.Message + "\n\nThe details are in logs\\app.log in the data folder (Settings, Advanced, Data folder)."));
     }
 
     /// <summary>A test copy beside the installed app must not share its

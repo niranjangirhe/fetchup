@@ -3,46 +3,77 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:TodoForAI"
         Title="Welcome to Fetchup" Icon="AppIcon.ico"
-        Width="680" Height="740" MinWidth="540" MinHeight="460"
+        Width="880" Height="640" MinWidth="700" MinHeight="460"
         PreviewKeyDown="Window_PreviewKeyDown"
         WindowStartupLocation="CenterScreen">
     <Grid>
-    <DockPanel Margin="24">
-        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,14">
-            <TextBlock x:Name="Heading" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level1" />
-            <TextBlock x:Name="Intro" Margin="0,6,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" />
-        </StackPanel>
-
-        <DockPanel DockPanel.Dock="Bottom" Margin="0,18,0,0" LastChildFill="False">
-            <Button x:Name="FreshButton" DockPanel.Dock="Left" Style="{StaticResource StandardButton}" Content="Start fresh…" Visibility="Collapsed" Click="Fresh_Click" />
-            <Button x:Name="BackButton" DockPanel.Dock="Left" Style="{StaticResource StandardButton}" Content="Back" MinWidth="90" Click="Back_Click" />
-            <Button x:Name="NextButton" DockPanel.Dock="Right" Style="{StaticResource AccentButton}" MinWidth="90" Margin="8,0,0,0" Click="Next_Click" />
-            <Button x:Name="SkipButton" DockPanel.Dock="Right" Style="{StaticResource StandardButton}" Content="Skip for now" Click="Skip_Click" />
-            <ProgressBar x:Name="Working" DockPanel.Dock="Right" IsIndeterminate="True" Width="60" Height="4"
-                         Margin="0,0,12,0" Visibility="Collapsed" />
-        </DockPanel>
-
-        <Grid>
-            <!-- After a reinstall: the list from before -->
-            <StackPanel x:Name="WelcomeStep" Visibility="Collapsed">
-                <TextBlock Text="Your list" Style="{StaticResource SectionTitle}" Margin="0,4,0,6" />
-                <TextBlock x:Name="OldList" TextWrapping="Wrap" />
-                <TextBlock x:Name="FreshProblem" Style="{StaticResource FieldError}" Margin="0,12,0,0" />
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="308" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <Border Background="{DynamicResource PictureBrush}">
+            <local:SetupPicture x:Name="Picture" />
+        </Border>
+        <DockPanel Grid.Column="1" Background="{DynamicResource SurfaceBrush}">
+            <DockPanel DockPanel.Dock="Bottom" Margin="40,12,40,26" LastChildFill="False">
+                <Button x:Name="BackButton" DockPanel.Dock="Left" Style="{StaticResource StandardButton}" Content="Back" MinWidth="80" Click="Back_Click" />
+                <Button x:Name="FreshButton" DockPanel.Dock="Left" Style="{StaticResource TextLink}" Content="Start with an empty list…" Click="Fresh_Click" />
+                <Button x:Name="NextButton" DockPanel.Dock="Right" Style="{StaticResource AccentButton}" MinWidth="96" Margin="8,0,0,0" Click="Next_Click" />
+                <Button x:Name="SkipButton" DockPanel.Dock="Right" Style="{StaticResource StandardButton}" Content="Skip" MinWidth="80" Click="Skip_Click" />
+                <ProgressBar x:Name="Working" DockPanel.Dock="Right" IsIndeterminate="True" Width="60" Height="4" Margin="0,0,12,0" Visibility="Collapsed"
+                             AutomationProperties.Name="Working" />
+            </DockPanel>
+            <!-- Stays at the bottom, so the apps are what is seen first. -->
+            <StackPanel x:Name="PlaceNote" DockPanel.Dock="Bottom" Margin="40,8,40,0">
+                <TextBlock x:Name="PlaceText" Style="{StaticResource Secondary}" />
+                <Button x:Name="OnlineLink" Style="{StaticResource TextLink}" Content="I already have a list online" Click="Online_Click" />
             </StackPanel>
-            <!-- 1: this computer and its agents -->
-            <ScrollViewer x:Name="ComputerStep" VerticalScrollBarVisibility="Auto" Focusable="False">
-                <StackPanel>
-                    <StackPanel x:Name="Steps" />
-                    <TextBlock Text="Agents" Style="{StaticResource SectionTitle}" Margin="0,14,0,8" />
-                    <local:AgentList x:Name="AgentBoxes" Margin="4,0,0,0" />
-                    <local:ResultLine />
+            <CheckBox x:Name="NotifyBox" DockPanel.Dock="Bottom" Margin="40,8,40,0" Content="Notify me when an AI asks me something" Click="Notify_Click" />
+
+            <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" Focusable="False">
+                <StackPanel Margin="40,34,40,8">
+                    <TextBlock x:Name="Heading" Style="{StaticResource PageTitle}" Margin="0,0,0,8" />
+                    <TextBlock x:Name="Intro" Style="{StaticResource Secondary}" LineHeight="21" Margin="0,0,0,18" />
+
+                    <!-- Which AI apps to connect -->
+                    <local:AgentChecks x:Name="AgentBoxes" />
+
+                    <!-- An online list -->
+                    <local:ConnectForm x:Name="Form" />
+
+                    <!-- Trying it -->
+                    <StackPanel x:Name="TryStep">
+                        <DockPanel x:Name="ReopenStep" Margin="0,8,0,20">
+                            <Border DockPanel.Dock="Left" Width="26" Height="26" CornerRadius="13" Margin="0,0,14,0" VerticalAlignment="Top" Background="{DynamicResource PictureBrush}">
+                                <TextBlock Text="1" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <StackPanel>
+                                <TextBlock x:Name="ReopenText" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,2,0,3" />
+                                <TextBlock x:Name="ReopenHow" Style="{StaticResource Secondary}" />
+                            </StackPanel>
+                        </DockPanel>
+                        <DockPanel>
+                            <Border x:Name="PasteNumber" DockPanel.Dock="Left" Width="26" Height="26" CornerRadius="13" Margin="0,0,14,0" VerticalAlignment="Top" Background="{DynamicResource PictureBrush}">
+                                <TextBlock Text="2" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <StackPanel>
+                                <TextBlock Text="Paste this into a new chat" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,2,0,10" />
+                                <Border Style="{StaticResource Card}">
+                                    <StackPanel>
+                                        <TextBlock x:Name="PromptText" TextWrapping="Wrap" LineHeight="21" />
+                                        <Button x:Name="CopyButton" Style="{StaticResource StandardButton}" Content="Copy" HorizontalAlignment="Left" Margin="0,12,0,0" Click="Copy_Click"
+                                                AutomationProperties.Name="Copy the text to paste" />
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </DockPanel>
+                    </StackPanel>
+
+                    <TextBlock x:Name="ProblemText" Style="{StaticResource FieldError}" FontSize="14" Margin="0,14,0,0" />
                 </StackPanel>
             </ScrollViewer>
-            <!-- 2: where the list is kept, as in Settings -->
-            <local:YourListPage x:Name="ListStep" IsSetup="True" Margin="-16,0" Visibility="Collapsed" />
-        </Grid>
-    </DockPanel>
-    <!-- The question before a switch lies over the whole window. -->
-    <local:MoveDialog x:Name="Question" />
+        </DockPanel>
+        <!-- The question before a switch lies over the whole window. -->
+        <local:ListDialog x:Name="Question" Grid.ColumnSpan="2" InSetup="True" />
     </Grid>
 </Window>

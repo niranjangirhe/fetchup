@@ -14,6 +14,8 @@ enum Theme {
     static let ring = dynamic(0x8B8B91, 0x8F9391)
     static let listBackground = dynamic(0xF7F8F7, 0x262827)
     static let detailBackground = dynamic(0xFFFFFF, 0x1F2120)
+    /// Behind the dog during setup.
+    static let picture = dynamic(0xCFE3D7, 0x24402F)
     static let askBackground = dynamic(0xFFF3E2, 0x3A2E1E)
     static let askBorder = Color(nsColor: NSColor(name: nil) { a in
         a.isDark ? hex(0xFFB866, 0.32) : hex(0x944C00, 0.22)

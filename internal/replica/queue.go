@@ -2,7 +2,6 @@ package replica
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -280,7 +279,7 @@ func (c *Copy) sendQueue(ctx context.Context) (more bool, err error) {
 
 // whyNot is err, or that the online list is newer than this version.
 func (c *Copy) whyNot(ctx context.Context, err error) error {
-	if c.newerOnline(ctx) {
+	if c.online.Newer(ctx) {
 		return store.ErrNewerSchema
 	}
 	return err
@@ -290,53 +289,11 @@ func (c *Copy) whyNot(ctx context.Context, err error) error {
 func (c *Copy) sendOne(ctx context.Context, op *core.Op) error {
 	ctx, alive, done := patient(ctx)
 	defer done()
-	err := c.online.Write(ctx, func(tx store.Querier) error {
-		tx = watched{tx, alive}
-		// An older version could spoil a newer list. It was checked when the
-		// connection was made, but another device may have upgraded it since.
-		var schema int
-		if err := tx.QueryRowContext(ctx, `SELECT version FROM todo_for_ai.schema_version`).Scan(&schema); err != nil {
-			return err
-		}
-		if schema > store.LatestVersion() {
-			return store.ErrNewerSchema
-		}
-		// If the same change is being made right now, over a connection that
-		// was given up, this waits until that is over.
-		res, err := tx.ExecContext(ctx, `INSERT INTO todo_for_ai.applied_ops (id, at) VALUES (?, now()) ON CONFLICT DO NOTHING`, op.ID)
-		if err != nil {
-			return err
-		}
-		if n, _ := res.RowsAffected(); n == 0 {
-			return nil
-		}
-		return c.send(ctx, tx, op)
-	})
+	err := c.online.Send(ctx, op, alive, c.send)
 	if cause := context.Cause(ctx); err != nil && errors.Is(cause, context.DeadlineExceeded) {
 		err = fmt.Errorf("the online list stopped answering: %w", cause)
 	}
 	return err
-}
-
-// watched calls alive after each statement.
-type watched struct {
-	tx    store.Querier
-	alive func()
-}
-
-func (w watched) ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error) {
-	defer w.alive()
-	return w.tx.ExecContext(ctx, query, args...)
-}
-
-func (w watched) QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
-	defer w.alive()
-	return w.tx.QueryContext(ctx, query, args...)
-}
-
-func (w watched) QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row {
-	defer w.alive()
-	return w.tx.QueryRowContext(ctx, query, args...)
 }
 
 func (c *Copy) wasSent(ctx context.Context, op *queued) error {

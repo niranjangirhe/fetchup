@@ -171,7 +171,7 @@ func (b *bridge) connect(ctx context.Context) (*mcp.ClientSession, error) {
 		return nil, err
 	}
 	if h, err := localserver.Probe(ctx, base); err == nil && h.Problem != "" {
-		return nil, fmt.Errorf("the Fetchup server at %s is running but can't open the list: %s. Tell the user", base, h.Problem)
+		return nil, cantOpen(base, h.Problem)
 	}
 	client := mcp.NewClient(&mcp.Implementation{Name: "todo-bridge", Version: b.opt.Version}, nil)
 	httpc := &http.Client{
@@ -185,6 +185,9 @@ func (b *bridge) connect(ctx context.Context) (*mcp.ClientSession, error) {
 		MaxRetries:           1,
 	}, nil)
 	if err != nil {
+		if h, perr := localserver.Probe(ctx, base); perr == nil && h.Problem != "" {
+			return nil, cantOpen(base, h.Problem) // found out just now
+		}
 		return nil, b.unreachable(base, err)
 	}
 	b.session = cs
@@ -198,6 +201,10 @@ func (b *bridge) closeSession() {
 		_ = b.session.Close()
 		b.session = nil
 	}
+}
+
+func cantOpen(base, problem string) error {
+	return fmt.Errorf("the Fetchup server at %s is running but can't open the list: %s. Tell the user", base, strings.TrimSuffix(problem, "."))
 }
 
 func (b *bridge) unreachable(base string, err error) error {

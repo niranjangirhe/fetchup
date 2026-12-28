@@ -44,54 +44,75 @@ struct SyncLine: View {
     }
 }
 
-/// Settings › Your List: the exchange with the online list, and the changes
-/// that couldn't be made there.
-struct SyncSection: View {
+/// Settings › Your List: how the exchange with the online list is going.
+struct SyncRow: View {
     private var store: ListStore { .shared }
     @State private var working = false
 
     var body: some View {
         if let sync = store.sync, sync.on {
-            Section("Sync") {
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    let bad = sync.isTrouble && sync.needsYou.isEmpty
-                    Image(systemName: SyncLine.symbol(sync.withoutNeeds))
-                        .foregroundStyle(bad ? Theme.needs : sync.state == "synced" ? Theme.link : Theme.secondary)
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 3) {
-                        TimelineView(.periodic(from: .now, by: 30)) { t in Text(sync.heading(now: t.date)).fontWeight(.semibold) }
-                        Text(sync.problem ?? "Your list is also on this Mac, so it works without a connection.")
-                            .foregroundStyle(.secondary)
-                    }
-                    .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 8)
-                    if let d = sync.problemDetail, !d.isEmpty { DetailsButton(text: d) }
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                let bad = sync.isTrouble && sync.needsYou.isEmpty
+                Image(systemName: SyncLine.symbol(sync.withoutNeeds))
+                    .foregroundStyle(bad ? Theme.needs : sync.state == "synced" ? Theme.link : Theme.secondary)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    TimelineView(.periodic(from: .now, by: 30)) { t in Text(sync.heading(now: t.date)) }
+                    Text(sync.problem ?? "Your list is also on this Mac, so it works without a connection.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
                 }
+                .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 8)
+                if let d = sync.problemDetail, !d.isEmpty { DetailsButton(text: d) }
                 if sync.state != "direct" {
-                    HStack {
-                        Button("Download Again") { run { await store.downloadAgain() } }
-                            .disabled(!sync.canDownload)
-                            .help(sync.waiting > 0 ? "Possible when all changes are online" : "Gets the whole list anew, in case something looks wrong")
-                        Spacer()
-                        if working { ProgressView().controlSize(.small) }
-                        Button("Sync Now") { run { await store.syncNow() } }
+                    if working { ProgressView().controlSize(.small) }
+                    Button("Sync Now") {
+                        Task {
+                            working = true
+                            await store.syncNow()
+                            working = false
+                        }
                     }
                     .disabled(working)
                 }
             }
-            if !sync.needsYou.isEmpty {
-                Section(SyncState.needsYouLine(sync.needsYou.count)) {
-                    ForEach(sync.needsYou) { SyncChangeRow(change: $0) }
-                }
+        }
+    }
+}
+
+/// Settings › Your List: the changes that couldn't be made online.
+struct SyncChanges: View {
+    private var store: ListStore { .shared }
+
+    var body: some View {
+        if let sync = store.sync, sync.on, !sync.needsYou.isEmpty {
+            Section(SyncState.needsYouLine(sync.needsYou.count)) {
+                ForEach(sync.needsYou) { SyncChangeRow(change: $0) }
             }
         }
     }
+}
 
-    private func run(_ work: @escaping () async -> Void) {
-        Task {
-            working = true
-            await work()
-            working = false
+/// Settings › Advanced, for an online list with a copy on this Mac.
+struct DownloadRow: View {
+    private var store: ListStore { .shared }
+    @State private var working = false
+
+    var body: some View {
+        if let sync = store.sync, sync.on, sync.state != "direct" {
+            SettingRow(title: "Download the online list again",
+                       text: sync.waiting > 0 ? "Possible when all changes are online." : "In case something looks wrong here.") {
+                if working { ProgressView().controlSize(.small) }
+                Button("Download") {
+                    Task {
+                        working = true
+                        await store.downloadAgain()
+                        working = false
+                    }
+                }
+                .disabled(working || !sync.canDownload)
+            }
         }
     }
 }

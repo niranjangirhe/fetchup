@@ -45,7 +45,9 @@ func newProgram(t *testing.T) *program {
 	// A home folder of its own too: nothing here may reach the agents and
 	// settings of whoever runs the tests.
 	user := t.TempDir()
-	p.env = append(os.Environ(), "HOME="+user, "USERPROFILE="+user, "CLAUDE_CONFIG_DIR=", "CODEX_HOME=", "FETCHUP_HOME="+p.home, localpg.EnvBinaries+"="+bins)
+	p.env = append(os.Environ(), "HOME="+user, "USERPROFILE="+user, "CLAUDE_CONFIG_DIR=", "CODEX_HOME=",
+		// Where Claude's and Fetchup's own files would be: not the developer's.
+		"LOCALAPPDATA="+filepath.Join(user, "AppData", "Local"), "APPDATA="+filepath.Join(user, "AppData", "Roaming"), "XDG_CONFIG_HOME=", "FETCHUP_HOME="+p.home, localpg.EnvBinaries+"="+bins)
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)

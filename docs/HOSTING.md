@@ -6,6 +6,7 @@ It is for one person. Whoever has the access key can read, change and delete the
 
 - [Before you start](#before-you-start)
 - [Deploy on Render](#deploy-on-render)
+- [Use it in the app](#use-it-in-the-app)
 - [Connect agents](#connect-agents)
 - [Update it](#update-it)
 - [Change the database](#change-the-database)
@@ -18,7 +19,7 @@ It is for one person. Whoever has the access key can read, change and delete the
 You need the address of an online Postgres database, and a [Render](https://render.com) account. Render's free plan is enough.
 
 - **If the Fetchup app already keeps your list online**, use the same database. You then see the same list everywhere.
-- **If not**, create a project on [Neon](https://neon.com), for example. An empty database is fine. To see its list in the app too, choose it there in **Settings › Your List**.
+- **If not**, create a project on [Neon](https://neon.com), for example. An empty database is fine.
 
 On Neon, click **Connect** in your project, show the password and copy the address. It looks like `postgresql://user:password@host/name`. It holds your password, so keep it out of chats, issues and screenshots.
 
@@ -77,6 +78,18 @@ This also deletes the file. Go on with step 3 above.
 - After 15 minutes without visitors the server sleeps. The next visit takes about a minute.
 - Render may restart it at any time. Nothing is lost, as the list is in your database.
 
+## Use it in the app
+
+The Fetchup app on a Mac or PC can use the list of your web version:
+
+1. Open **Settings › Your List** and choose **Set Up…**. During the first setup, choose **I already have a list online**.
+2. Enter the public address, `https://<your-service>.onrender.com`, and the access key.
+3. Choose **Connect**. If the server was asleep, this takes about a minute. The app then asks whether to bring your to-dos along.
+
+The app keeps a copy of the list on the computer. So it opens at once and works without a connection, and what you change is sent in the background. The agents on that computer need nothing new.
+
+The app can also use the database directly, with its `postgresql://` address. Both show the same list. With the web version, a computer needs only the access key and not the password of your database.
+
 ## Connect agents
 
 Agents use the public address with `/mcp` at the end, and the access key as a bearer token. On a computer with the Fetchup app you don't need this: setup has connected the agents there, and they would see every tool twice.
@@ -112,7 +125,7 @@ New versions of Fetchup don't change your server by themselves. Update the apps 
 render deploys create <service-id>
 ```
 
-The server and the apps share one database, so they have to agree on how the list is stored. The server never upgrades a list by itself, because that would lock out apps that are older. If the two don't match, it says that it can't open the database.
+The server and the apps have to agree on how the list is stored. The server never upgrades a list by itself, because that would lock out apps that are older. If the two don't match, the server says that it can't open the database, or the app says that the server runs an older version.
 
 One thing does change without you: if you used the button, Render applies later changes to `render.yaml`, the file with the service's settings. You can turn that off in the settings of the Blueprint.
 
@@ -124,13 +137,13 @@ Do this to use another database, or when its password has changed:
 2. Replace the value of `FETCHUP_DATABASE_URL` with the new address.
 3. Choose **Save and deploy**.
 
-If the app on your computers uses the same database, change the address there too, in **Settings › Your List**. [Without the app](WITHOUT-THE-APP.md#use-an-online-postgres-database), use `todo config set database online --stdin`.
+If the app on your computers uses the database directly, change the address there too, in **Settings › Your List**. [Without the app](WITHOUT-THE-APP.md#use-an-online-postgres-database), use `todo config set database online --stdin`.
 
 Another database is another list. To-dos don't move along by themselves; `todo copy` copies them.
 
 ## Change the access key
 
-On the **Environment** page, replace the value of `FETCHUP_KEY` with random text of at least 32 characters, and choose **Save and deploy**. Every browser is signed out, and agents need the new key.
+On the **Environment** page, replace the value of `FETCHUP_KEY` with random text of at least 32 characters, and choose **Save and deploy**. Every browser is signed out, and agents need the new key. So does the app, if it uses the web version: **Settings › Your List › Change…**. What you changed there meanwhile waits and is sent afterwards.
 
 ## Stop using it
 

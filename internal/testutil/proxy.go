@@ -23,6 +23,7 @@ type Proxy struct {
 	// gets it, AfterCommit before the client hears that it worked. Each is
 	// how many more times to do so.
 	BeforeCommit, AfterCommit atomic.Int32
+	Commit                    []byte // what a commit looks like; default: Postgres's
 
 	silent atomic.Bool
 	mu     sync.Mutex
@@ -110,10 +111,13 @@ func (p *Proxy) serve(client net.Conn, to string) {
 		p.pass(client, db, func(b []byte) { p.Received.Add(int64(len(b))) })
 		client.Close()
 	}()
-	count := (&counter{queries: &p.Queries}).read
+	count, commit := (&counter{queries: &p.Queries}).read, p.Commit
+	if commit == nil {
+		commit = []byte("commit\x00")
+	}
 	p.pass(db, client, func(b []byte) {
 		count(b)
-		if !bytes.Contains(b, []byte("commit\x00")) {
+		if !bytes.Contains(b, commit) {
 			return
 		}
 		if p.BeforeCommit.Load() > 0 {

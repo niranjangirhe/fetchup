@@ -26,23 +26,30 @@ func (s *Service) Sync(log *slog.Logger) (stop func()) {
 	if s.origin == "" {
 		s.origin = rand.Text()
 	}
-	tell, stopTelling := s.publish, func() {}
-	if s.copy != nil {
-		tell, stopTelling = s.tellWhenHere()
-	}
-	stopListening := s.db.Listen(log,
-		// Changes made while nobody listened are only found by looking.
-		func() { tell(s.event(EventListChanged, "", Author{})) },
-		func(text string) {
+	return s.SyncWith(func(connected func(), changed func(Event)) (stop func()) {
+		return s.db.Listen(log, connected, func(text string) {
 			var n notice
 			if err := json.Unmarshal([]byte(text), &n); err != nil || n.Event.Type == "" {
 				// From a newer version, perhaps: something did change.
 				n = notice{Event: s.event(EventListChanged, "", Author{})}
 			}
 			if n.From != s.origin { // our own were published already
-				tell(n.Event)
+				changed(n.Event)
 			}
 		})
+	})
+}
+
+// SyncWith is Sync with another way to hear of the other devices' changes.
+// listen calls connected each time it begins to, and changed for each event
+// that isn't about a change made here.
+func (s *Service) SyncWith(listen func(connected func(), changed func(Event)) (stop func())) (stop func()) {
+	tell, stopTelling := s.publish, func() {}
+	if s.copy != nil {
+		tell, stopTelling = s.tellWhenHere()
+	}
+	// Changes made while nobody listened are only found by looking.
+	stopListening := listen(func() { tell(s.event(EventListChanged, "", Author{})) }, tell)
 	return func() {
 		stopListening()
 		stopTelling()
@@ -136,6 +143,31 @@ func (s *Service) send(ctx context.Context, tx querier, op *Op) error {
 		return err
 	}
 	return s.tellOthers(ctx, tx, events)
+}
+
+// Take makes a change that a computer made in its copy of this list. from
+// names that computer, so that it can tell its own changes from others'. run
+// runs the function it gets in a transaction (replica.Database.Send), or not
+// at all if the change is there already.
+func (s *Service) Take(from string, run func(make func(ctx context.Context, tx store.Querier, op *Op) error) error) error {
+	var events []Event
+	err := run(func(ctx context.Context, tx querier, op *Op) error {
+		var err error
+		if events, err = Replay(ctx, tx, op); err != nil {
+			return err
+		}
+		for i := range events {
+			events[i].From = from
+		}
+		return s.tellOthers(ctx, tx, events)
+	})
+	if err != nil {
+		return err
+	}
+	for _, e := range events {
+		s.publish(e)
+	}
+	return nil
 }
 
 func (s *Service) tellOthers(ctx context.Context, tx querier, events []Event) error {

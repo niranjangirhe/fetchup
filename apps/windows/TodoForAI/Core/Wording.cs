@@ -49,15 +49,27 @@ public static class Wording
     public const string FirstPrompt = "Add a to-do to my Fetchup list: plan a weekend trip. Include a short summary and three things to decide.";
 
     /// <summary>"Claude Code, Codex or Antigravity"</summary>
-    public static string AnyOf(IReadOnlyList<string> names) =>
-        names.Count < 2 ? names.FirstOrDefault() ?? "" : string.Join(", ", names.Take(names.Count - 1)) + " or " + names[^1];
+    public static string AnyOf(IReadOnlyList<string> names) => Joined(names, "or");
+
+    /// <summary>"Claude and Codex"</summary>
+    public static string AllOf(IReadOnlyList<string> names) => Joined(names, "and");
+
+    static string Joined(IReadOnlyList<string> names, string last) =>
+        names.Count < 2 ? names.FirstOrDefault() ?? "" : string.Join(", ", names.Take(names.Count - 1)) + $" {last} " + names[^1];
+
+    /// <summary>After these apps were connected.</summary>
+    public static string Reopen(IReadOnlyList<string> apps) =>
+        $"Quit {Joined(apps, "and")}, then open {(apps.Count == 1 ? "it" : "them")} again";
+    /// <summary>Claude, for one, goes on running next to the clock when its
+    /// window is closed.</summary>
+    public const string ReopenHow = "Closing the window may not be enough. Look for the app’s icon next to the clock, right-click it and choose Quit.";
 
     /// <summary>Above FirstPrompt; without agents, why it isn't there.
     /// `agents` is from AnyOf.</summary>
     public static string TryItOut(string agents) => agents.Length == 0
         ? "Connect an agent such as Claude Code or Codex. Then it can save to-dos here for you."
         : $"Paste this prompt into a new chat in {agents}. Your first to-do then appears here by itself.";
-    public const string TryItOutHint = "If the agent was open before you connected it, restart it first.";
+    public const string TryItOutHint = "If the agent was open before you connected it, quit it and open it again first. Closing its window may not be enough.";
 
     /// <summary>"1 to-do", "3 to-dos"</summary>
     public static string Count(int n) => n == 1 ? "1 to-do" : $"{n} to-dos";
@@ -70,7 +82,7 @@ public static class Wording
     {
         ["claude-code"] = "Claude Code",
         ["claude"] = "Claude",
-        ["claude-desktop"] = "Claude",
+        ["claude-desktop"] = "Claude Chat",
         ["codex"] = "Codex",
         ["antigravity"] = "Antigravity",
         ["antigravity-ide"] = "Antigravity IDE",

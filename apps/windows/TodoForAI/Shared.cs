@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using Microsoft.Win32;
@@ -115,80 +117,139 @@ static class Colours
     }
 }
 
-/// <summary>One check box per agent; shared by Settings and the setup
-/// window. Rebuilt whenever AppState changes.</summary>
-public sealed class AgentList : StackPanel
+/// <summary>The AI apps on this PC. Rebuilt whenever AppState changes, but
+/// the keyboard focus stays where it was.</summary>
+public abstract class AgentPanel : StackPanel
 {
-    readonly AppState state = AppState.Shared;
+    protected readonly AppState State = AppState.Shared;
 
-    /// <summary>Set during first run: a box of an agent that isn't connected
-    /// yet then only chooses, and "Set up" connects. Without it, and for an
-    /// agent that is connected, a click acts at once.</summary>
-    public AgentChoice? Choice { get; set; }
-
-    public AgentList()
+    protected AgentPanel()
     {
-        Loaded += (_, _) => { state.Changed += Build; Build(); };
-        Unloaded += (_, _) => state.Changed -= Build;
+        Loaded += (_, _) => { State.Changed += Rebuild; Rebuild(); };
+        Unloaded += (_, _) => State.Changed -= Rebuild;
     }
 
-    void Build()
+    void Rebuild()
     {
+        var focused = Children.Count > 0 && IsKeyboardFocusWithin ? System.Windows.Automation.AutomationProperties.GetAutomationId((DependencyObject)System.Windows.Input.Keyboard.FocusedElement) : "";
         Children.Clear();
-        var agents = state.Status?.Agents;
-        if (agents == null)
+        if (State.Status?.Agents == null) Children.Add(Colours.Text("Looking for your AI apps…", "SecondaryTextBrush"));
+        else Build();
+        if (focused.Length > 0) Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, () => Find(this, focused)?.Focus());
+    }
+
+    static UIElement? Find(DependencyObject from, string id)
+    {
+        for (var i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(from); i++)
         {
-            Children.Add(Colours.Text("Checking…", "SecondaryTextBrush"));
-            return;
+            var child = System.Windows.Media.VisualTreeHelper.GetChild(from, i);
+            if (child is UIElement e && System.Windows.Automation.AutomationProperties.GetAutomationId(e) == id) return e;
+            if (Find(child, id) is { } found) return found;
         }
-        foreach (var a in agents)
+        return null;
+    }
+
+    protected abstract void Build();
+
+    protected static T Named<T>(T control, string id, string name, string help = "") where T : UIElement
+    {
+        System.Windows.Automation.AutomationProperties.SetAutomationId(control, id);
+        System.Windows.Automation.AutomationProperties.SetName(control, name);
+        System.Windows.Automation.AutomationProperties.SetHelpText(control, help);
+        return control;
+    }
+}
+
+/// <summary>Setup: which apps to connect. A tick only chooses; "Continue"
+/// connects. An app that is connected already is disconnected at once.</summary>
+public sealed class AgentChecks : AgentPanel
+{
+    public AgentChoice? Choice { get; set; }
+
+    protected override void Build()
+    {
+        foreach (var g in AgentGroup.From(State.Status!.Agents))
         {
-            var agent = a;
-            var detail = agent.Problem
-                ?? (!agent.Installed && !agent.Configured ? "Not installed"
-                    : agent.NeedsGuide ? "Works, but doesn’t have the guide for agents yet"
-                    : Choice != null && !agent.Configured ? Choice.Says(agent) : agent.ConfigPath);
-            var more = Colours.Text(detail, agent.Problem != null ? "NeedsBrush" : "SecondaryTextBrush", 12);
-            var box = new CheckBox
+            var group = g;
+            var names = group.Problem ?? group.Names(group.Members);
+            var words = new StackPanel { Children = { new TextBlock { Text = group.Name, FontSize = 15, FontWeight = FontWeights.SemiBold } } };
+            if (names.Length > 0) words.Children.Add(Colours.Text(names, group.Problem != null ? "NeedsBrush" : "SecondaryTextBrush", 13));
+            var box = Named(new CheckBox
             {
-                IsChecked = Choice?.IsTicked(agent) ?? agent.Configured,
-                IsEnabled = !state.Busy && (agent.Installed || agent.Configured),
-                Margin = new Thickness(0, 0, 0, 10),
-                VerticalContentAlignment = VerticalAlignment.Top,
-                Content = new StackPanel
-                {
-                    Children =
-                    {
-                        new TextBlock { Text = agent.Name },
-                        more,
-                    },
-                },
-            };
-            // Its text is made of two parts, which Narrator doesn't put together.
-            System.Windows.Automation.AutomationProperties.SetName(box, agent.Name);
-            System.Windows.Automation.AutomationProperties.SetHelpText(box, detail);
+                IsChecked = group.Members.Any(a => Choice!.IsTicked(a)), IsEnabled = !State.Busy, Content = words,
+                Padding = new Thickness(8, 0, 0, 0), VerticalContentAlignment = VerticalAlignment.Center,
+            }, "setup " + group.Name, group.Name, names);
             box.Click += async (_, _) =>
             {
-                Choice?.Tick(agent, box.IsChecked == true);
-                if (Choice == null || agent.Configured)
-                {
-                    await state.SetAgent(agent, box.IsChecked == true);
-                    return;
-                }
-                if (agent.Problem != null) return;
-                // In place: a new box would lose the keyboard focus.
-                more.Text = Choice.Says(agent);
-                System.Windows.Automation.AutomationProperties.SetHelpText(box, more.Text);
+                var on = box.IsChecked == true;
+                foreach (var a in group.Members) Choice!.Tick(a, on);
+                if (!on && group.IsOn) await State.SetAgents(group.ToSwitch(false), false);
             };
-            if (!agent.NeedsGuide) { Children.Add(box); continue; }
-            var add = new Button
+            var card = new Border { Child = box, Padding = new Thickness(14, 10, 14, 10), Margin = new Thickness(0, 0, 0, 8) };
+            card.SetResourceReference(StyleProperty, "Card");
+            Children.Add(card);
+        }
+    }
+}
+
+/// <summary>Settings › AI apps: a switch per app, which acts at once.</summary>
+public sealed class AgentRows : AgentPanel
+{
+    readonly HashSet<string> open = [];
+
+    protected override void Build()
+    {
+        var groups = AgentGroup.From(State.Status!.Agents);
+        foreach (var g in groups)
+        {
+            var group = g;
+            var right = new StackPanel { Orientation = Orientation.Horizontal };
+            if (group.NeedGuide.Count > 0)
             {
-                Content = "Add guide", Padding = new Thickness(14, 5, 14, 5), VerticalAlignment = VerticalAlignment.Top,
-                IsEnabled = !state.Busy, ToolTip = $"Installs a short guide that teaches {agent.Name} to use the list well",
-            };
-            add.Click += async (_, _) => await state.SetAgent(agent, true);
-            DockPanel.SetDock(add, Dock.Right);
-            Children.Add(new DockPanel { Children = { add, box } });
+                var add = Named(new Button { Content = "Add guide", IsEnabled = !State.Busy, Margin = new Thickness(0, 0, 12, 0),
+                    ToolTip = $"Installs a short guide that teaches {group.Name} to use the list well" }, "guide " + group.Name, "Add the guide to " + group.Name);
+                add.SetResourceReference(StyleProperty, "StandardButton");
+                add.Click += async (_, _) => await State.SetAgents(group.NeedGuide, true);
+                right.Children.Add(add);
+            }
+            if (group.HasParts)
+            {
+                var choose = Named(new Button { Content = open.Contains(group.Name) ? "Hide" : "Choose", FontSize = 13, Margin = new Thickness(0, 0, 14, 0) },
+                    "choose " + group.Name, $"Choose which parts of {group.Name}");
+                choose.SetResourceReference(StyleProperty, "TextLink");
+                choose.Click += (_, _) =>
+                {
+                    if (!open.Remove(group.Name)) open.Add(group.Name);
+                    State.Touch();
+                };
+                right.Children.Add(choose);
+            }
+            var says = group.Says(State.ToReopen);
+            var on = Named(new CheckBox { IsChecked = group.IsOn, IsEnabled = !State.Busy }, "switch " + group.Name, group.Name, says);
+            on.SetResourceReference(StyleProperty, "Switch");
+            on.Click += async (_, _) => await State.SetAgents(group.ToSwitch(on.IsChecked == true), on.IsChecked == true);
+            right.Children.Add(on);
+            var row = new SettingRow { Title = group.Name, Text = says, IsWarning = group.IsWarning(State.ToReopen), Content = right };
+            if (!group.HasParts) row.ToolTip = group.Members[0].ConfigPath;
+            Children.Add(row);
+            if (!open.Contains(group.Name)) continue;
+            foreach (var a in group.Members)
+            {
+                var agent = a;
+                var part = Named(new CheckBox { IsChecked = agent.Configured, IsEnabled = !State.Busy }, "part " + agent.Agent, agent.Name, agent.ConfigPath);
+                part.SetResourceReference(StyleProperty, "Switch");
+                part.Click += async (_, _) => await State.SetAgents([agent], part.IsChecked == true);
+                Children.Add(new SettingRow { Title = group.PartName(agent), Text = agent.Problem ?? agent.ConfigPath, IsWarning = agent.Problem != null,
+                    Content = part, Margin = new Thickness(24, 0, 0, 4) });
+            }
+        }
+        var others = AgentGroup.NotHere(State.Status!.Agents);
+        if (others.Length > 0)
+        {
+            var also = Colours.Text((groups.Count == 0 ? "Fetchup works with " : "Fetchup also works with ") + others
+                + ". " + (others.Contains(" and ") ? "They show" : "It shows") + " up here once installed on this PC.", "SecondaryTextBrush", 13);
+            also.Margin = new Thickness(0, 12, 0, 0);
+            Children.Add(also);
         }
     }
 }

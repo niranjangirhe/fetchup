@@ -23,7 +23,7 @@ Versions are `MAJOR.MINOR.PATCH`. The build number (`CFBundleVersion`, which Spa
 
 ## License notices
 
-Both apps contain `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`, linked from Settings › General. The build scripts write the notices with `internal/tools/notices`, from the licenses of what is in that build. The build fails if something has no license listed, or if Postgres, Sparkle or Velopack changed version; `main.go` there says what to do.
+Both apps contain `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`, linked from Settings › Advanced. The build scripts write the notices with `internal/tools/notices`, from the licenses of what is in that build. The build fails if something has no license listed, or if Postgres, Sparkle or Velopack changed version; `main.go` there says what to do.
 
 ## One-time setup: the update-signing key
 

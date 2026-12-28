@@ -37,6 +37,9 @@ type Event struct {
 	QuestionID string    `json:"question_id,omitempty"`
 	Author     Author    `json:"author"`
 	At         time.Time `json:"at"`
+	// From names the computer that made the change in its own copy of the
+	// list; see Service.Take.
+	From string `json:"from,omitempty"`
 }
 
 type listeners struct {

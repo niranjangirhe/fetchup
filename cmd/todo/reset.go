@@ -79,7 +79,7 @@ func onlineStays(cfg *config.Config) string {
 	}
 	c := *cfg
 	c.UseOnlineDatabase(cfg.OnlineDatabase())
-	return fmt.Sprintf("Your online list at %s is not deleted. It stays in your database.\n", databaseLabel(&c))
+	return fmt.Sprintf("Your online list at %s is not deleted. It stays there.\n", databaseLabel(&c))
 }
 
 // startFresh puts an empty list in place of the local one and forgets the

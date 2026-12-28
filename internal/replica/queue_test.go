@@ -632,7 +632,7 @@ func TestQueueInADamagedCopy(t *testing.T) {
 	later, err := store.OpenLater(a.online, "", nil)
 	a.must(err)
 	defer later.Close()
-	if _, err := replica.Open(ctx, a.admin, a.online, later, discard); !errors.Is(err, store.ErrNewerSchema) {
+	if _, err := replica.Open(ctx, a.admin, a.online, replica.NewDatabase(later, a.online), discard); !errors.Is(err, store.ErrNewerSchema) {
 		t.Errorf("err = %v", err)
 	}
 }

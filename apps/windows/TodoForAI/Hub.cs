@@ -287,7 +287,7 @@ public sealed class Hub : IShell
     public void UseOnlineList()
     {
         ShowListSettings();
-        YourList.Choose(ListPlace.Online);
+        YourList.BeginConnect();
     }
 
     /// <summary>The web viewer, signed in with a one-time link.</summary>

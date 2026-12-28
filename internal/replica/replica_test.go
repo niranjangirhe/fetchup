@@ -18,6 +18,7 @@ import (
 	"github.com/niranjangirhe/fetchup/internal/replica"
 	"github.com/niranjangirhe/fetchup/internal/store"
 	"github.com/niranjangirhe/fetchup/internal/testutil"
+	"github.com/niranjangirhe/fetchup/internal/weblist"
 )
 
 func TestMain(m *testing.M) { pgtest.Main(m) }
@@ -51,9 +52,20 @@ func newDevice(t *testing.T, online string) *device {
 	if err != nil {
 		t.Fatal(err)
 	}
-	d := &device{t: t, admin: online, line: testutil.StartProxy(t, u.Host)}
-	u.Host = d.line.Address
-	d.online = u.String()
+	d := &device{t: t, admin: online}
+	if throughWeb {
+		web, err := url.Parse(startWeb(t, online))
+		if err != nil {
+			t.Fatal(err)
+		}
+		d.line = testutil.StartProxy(t, web.Host)
+		d.line.Commit = []byte("/list/changes/send")
+		d.online = "http://:" + webKey + "@" + d.line.Address
+	} else {
+		d.line = testutil.StartProxy(t, u.Host)
+		u.Host = d.line.Address
+		d.online = u.String()
+	}
 	t.Cleanup(d.stop)
 	return d
 }
@@ -63,22 +75,44 @@ func (d *device) start() {
 	d.t.Helper()
 	ctx := context.Background()
 	var err error
+	log := slog.New(slog.DiscardHandler)
+	if throughWeb {
+		l, err := weblist.New(d.online)
+		if err != nil {
+			d.t.Fatal(err)
+		}
+		if d.copy, err = replica.Open(ctx, d.admin, d.online, l, log); err != nil {
+			d.t.Fatal(err)
+		}
+		d.svc = core.NewWithOnlyCopy(d.copy)
+		d.run(func() func() { return d.svc.SyncWith(l.Listen(log)) })
+		return
+	}
 	if d.db, err = store.OpenLater(d.online, "", nil); err != nil {
 		d.t.Fatal(err)
 	}
-	log := slog.New(slog.DiscardHandler)
-	if d.copy, err = replica.Open(ctx, d.admin, d.online, d.db, log); err != nil {
+	if d.copy, err = replica.Open(ctx, d.admin, d.online, replica.NewDatabase(d.db, d.online), log); err != nil {
 		d.t.Fatal(err)
 	}
 	d.svc = core.NewWithCopy(d.db, d.copy)
+	d.run(func() func() { return d.svc.Sync(log) })
+}
+
+func (d *device) run(sync func() (stop func())) {
 	d.ev = make(chan core.Event, 10000)
 	d.svc.OnChange(func(e core.Event) { d.ev <- e })
 	if d.told != nil {
 		d.copy.OnStatus(d.told)
 	}
 	d.copy.Start()
-	stop := d.svc.Sync(log)
-	d.off = func() { stop(); d.copy.Stop(); d.db.Close() }
+	stop := sync()
+	d.off = func() {
+		stop()
+		d.copy.Stop()
+		if d.db != nil {
+			d.db.Close()
+		}
+	}
 }
 
 func (d *device) stop() {
@@ -299,6 +333,9 @@ func TestCopyStaysTheSame(t *testing.T) {
 			ids := testutil.Sample(t, other)
 			d := newDevice(t, address)
 			d.start() // its first download runs while the others write
+			if throughWeb {
+				d.complete() // before that it isn't written to; see cmd/todo
+			}
 
 			var mu sync.Mutex
 			pick := func() string { mu.Lock(); defer mu.Unlock(); return ids[rand.IntN(len(ids))] }

@@ -22,6 +22,7 @@ import (
 	"github.com/niranjangirhe/fetchup/internal/localpg"
 	"github.com/niranjangirhe/fetchup/internal/localserver"
 	"github.com/niranjangirhe/fetchup/internal/store"
+	"github.com/niranjangirhe/fetchup/internal/weblist"
 )
 
 func printJSON(v any) error {
@@ -207,7 +208,7 @@ type statusReport struct {
 	DataFolder    string          `json:"data_folder"`
 	Database      string          `json:"database"`                 // "local", or the online database's host
 	Provider      string          `json:"provider,omitempty"`       // "Neon", "Supabase", if the database is there
-	OnlineAddress string          `json:"online_address,omitempty"` // in use or used before; without the password
+	OnlineAddress string          `json:"online_address,omitempty"` // in use or used before; without the password. https://… is a web server
 	ServerURL     string          `json:"server_url"`
 	Running       bool            `json:"running"`
 	ServerVersion string          `json:"server_version,omitempty"`
@@ -244,7 +245,7 @@ func statusCmd(ctx context.Context, home string, args []string) error {
 		r.ServiceExe = p.Program()
 	}
 	if a := cfg.OnlineDatabase(); a != "" {
-		r.OnlineAddress = store.WithoutPassword(a)
+		r.OnlineAddress = withoutPassword(a)
 	}
 	if h, err := localserver.Probe(ctx, base); err == nil {
 		r.Running, r.ServerVersion, r.ServerSchema = true, h.Version, h.Schema
@@ -309,6 +310,14 @@ func statusCmd(ctx context.Context, home string, args []string) error {
 		fmt.Println("  " + agentLine(st))
 	}
 	return nil
+}
+
+// withoutPassword is an online address that is safe to show.
+func withoutPassword(address string) string {
+	if u, _, err := weblist.Split(address); err == nil {
+		return u.String()
+	}
+	return store.WithoutPassword(address)
 }
 
 // databaseLabel says where the list is kept, without the password.

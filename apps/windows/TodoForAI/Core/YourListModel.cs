@@ -55,33 +55,9 @@ public sealed class Notice(bool good, string text, string heading = "", string? 
         o != null && (good, text, heading, Detail, then, button) == (o.IsGood, o.Text, o.Heading, o.Detail, o.Then, o.Button);
 }
 
-/// <summary>One of the two places.</summary>
-public sealed class PlaceChoice(ListPlace place, Action<ListPlace> choose) : Observable
-{
-    bool isChosen, isInUse;
-    public ListPlace Place => place;
-    public string Title => place.Title();
-    public string Text => place.Explanation();
-    public bool IsChosen
-    {
-        get => isChosen;
-        set { if (value && !isChosen) choose(place); }
-    }
-    public bool IsInUse { get => isInUse; private set { if (Set(ref isInUse, value)) Raise(nameof(ReadAs)); } }
-    public string ReadAs => Title + (isInUse ? ", in use now. " : ". ") + Text;
-
-    internal void Show(bool chosen, bool inUse)
-    {
-        IsInUse = inUse;
-        // Always said again: the radio button may have changed itself.
-        isChosen = chosen;
-        Raise(nameof(IsChosen));
-    }
-}
-
 /// <summary>Says what a move does before it happens, and asks whether the
 /// to-dos that the other list doesn't have should come along.</summary>
-public sealed class MoveQuestion : Observable
+public sealed class MoveQuestion
 {
     bool bring;
     readonly int items, count, skipped;
@@ -102,7 +78,7 @@ public sealed class MoveQuestion : Observable
         {
             null => "Nothing is copied by switching. The list you use now stays as it is.",
             // Lists can only be compared once both are up to date.
-            { Ok: false } when upgrades => $"Your to-dos stay in {from.Phrase()}. To bring them along, switch first, then use Advanced: copy to-dos from another list.",
+            { Ok: false } when upgrades => $"Your to-dos stay in {from.Phrase()}. To bring them along, switch first, then copy them in Settings, under Advanced.",
             { Ok: false } => $"Your to-dos in {from.Phrase()} can’t be read right now, so they can’t come along. They stay there, and you can copy them later.",
             { Skipped: > 0 } => $"Everything in {from.Phrase()} is already there, so there is nothing to copy.",
             _ => "Your current list has no to-dos to bring along.",
@@ -121,11 +97,10 @@ public sealed class MoveQuestion : Observable
     /// <summary>The list in use was read, and has no to-dos at all.</summary>
     public bool LeavesNothing { get; }
 
-    public string Heading => To switch
-    {
-        ListPlace.ThisPc => "Switch to the list on this PC?",
-        _ => "Switch to the online list?",
-    };
+    string New => skipped > 0 ? "new " : "";
+    public string Heading =>
+        !CanBring ? (To == ListPlace.ThisPc ? "Use the list on this PC?" : "Use the online list?")
+        : count == 1 ? $"Bring your {New}to-do along?" : $"Bring your {count} {New}to-dos along?";
 
     public string There =>
         (To == ListPlace.ThisPc ? "The list on this PC " : "The online list ") + (items == 0 ? "is empty." : $"has {ListPlaces.ToDos(items)}.");
@@ -133,23 +108,21 @@ public sealed class MoveQuestion : Observable
     public bool CanBring => count > 0;
     public string Nothing { get; }
 
-    public bool Bring
-    {
-        get => bring;
-        set { if (Set(ref bring, value)) { Raise(nameof(Leave)); Raise(nameof(Button)); } }
-    }
-    public bool Leave { get => !bring; set => Bring = !value; }
+    /// <summary>The to-dos come along: what the green button does. The user
+    /// can still choose the other one.</summary>
+    public bool Bring { get => bring; set => bring = value && CanBring; }
 
-    string New => skipped > 0 ? "new " : "";
-    public string BringTitle => count == 1 ? $"Bring my {New}to-do along" : $"Bring my {count} {New}to-dos along";
     public string BringText =>
-        (count == 1 ? "It is copied, and also stays in " : "They are copied, and also stay in ") + From.Phrase() + "."
+        (count == 1 ? "It can be copied there, and also stays in " : "They can be copied there, and also stay in ") + From.Phrase() + "."
         + (skipped == 0 ? "" : skipped == 1 ? " 1 more is already there and isn’t copied again." : $" {skipped} more are already there and aren’t copied again.");
-    public string LeaveTitle => items == 0 ? "Start with an empty list" : "Only switch";
-    public string LeaveText => $"Your to-dos stay in {From.Phrase()}. You can copy them later.";
-    public string BringReadAs => BringTitle + ". " + BringText;
-    public string LeaveReadAs => LeaveTitle + ". " + LeaveText;
-    public string Button => bring ? "Switch and copy" : "Switch";
+    public string Text => There + " " + (CanBring ? BringText : Nothing);
+    public string Then => "Your AI apps follow by themselves, and you can switch back at any time.";
+
+    public string BringButton => count == 1 ? "Bring it along" : "Bring them along";
+    public string LeaveButton => !CanBring ? "Switch" : items == 0 ? "Start empty" : "Only switch";
+    public string Button => bring ? BringButton : LeaveButton;
+    /// <summary>The other answer; only when there is one.</summary>
+    public string OtherButton => bring ? LeaveButton : BringButton;
 }
 
 /// <summary>
@@ -162,7 +135,7 @@ public sealed class YourListModel : Observable
     readonly IListWork work;
     readonly Func<bool> listIsEmpty;
     ListStatus? status;
-    bool busy, changing;
+    bool busy, connecting;
     /// <summary>How many windows show this: Settings, and setup.</summary>
     int opened;
     string working = "";
@@ -178,14 +151,12 @@ public sealed class YourListModel : Observable
         Sync.PropertyChanged += (_, _) => { Raise(nameof(ShowsSync)); if (status != null) ShowStatus(); };
         this.work = work;
         this.listIsEmpty = listIsEmpty;
-        Places = ListPlaces.All.Select(p => new PlaceChoice(p, Choose)).ToList();
         Copy = new CopyModel(this);
         target.PropertyChanged += TargetChanged;
         StatusNotice = Describe(null);
-        ShowPlaces();
+        ShowAll();
     }
 
-    public IReadOnlyList<PlaceChoice> Places { get; }
     public CopyModel Copy { get; }
     public SyncModel Sync { get; }
     public bool ShowsSync => Current == ListPlace.Online && Sync.IsOn;
@@ -197,24 +168,30 @@ public sealed class YourListModel : Observable
 
     public Notice StatusNotice { get; private set; }
     /// <summary>How the last test or switch went.</summary>
-    public Notice? Result { get => result; private set { if (Set(ref result, value)) Raise(nameof(HasResult)); } }
+    public Notice? Result { get => result; private set { if (Set(ref result, value)) { Raise(nameof(HasResult)); Raise(nameof(ShowsResult)); } } }
     public bool HasResult => result != null;
     /// <summary>How the last move went; stays until something else is chosen.</summary>
     public Notice? Moved { get => moved; private set { if (Set(ref moved, value)) Raise(nameof(HasMoved)); } }
-    public bool HasMoved => moved != null && choice == Current;
+    public bool HasMoved => moved != null;
     /// <summary>The list in use is empty, and the other one has to-dos.</summary>
     public Notice? Offer { get => offer; private set { if (Set(ref offer, value)) Raise(nameof(HasOffer)); } }
-    public bool HasOffer => offer != null && choice == Current && !Copy.IsOpen;
-    public MoveQuestion? Question { get => question; private set { if (Set(ref question, value)) Raise(nameof(HasQuestion)); } }
+    public bool HasOffer => offer != null && !Copy.IsOpen;
+    public MoveQuestion? Question { get => question; private set { if (Set(ref question, value)) { Raise(nameof(HasQuestion)); Raise(nameof(ShowsConnect)); } } }
     public bool HasQuestion => question != null;
 
     bool IsKnown => status != null;
-    public bool ShowsThisPc => IsKnown && choice == ListPlace.ThisPc && Current != ListPlace.ThisPc;
-    public bool ShowsSaved => IsKnown && choice == ListPlace.Online && Current == ListPlace.Online && !changing;
-    public bool ShowsMeanwhile => ShowsSaved && status?.Problem != null;
-    public bool ShowsOnline => IsKnown && choice == ListPlace.Online && !ShowsSaved;
-    public bool ShowsCopy => IsKnown && choice == Current;
-    public bool CanCancelChange => changing;
+    /// <summary>On this PC, and it works: it could go online.</summary>
+    public bool ShowsThisPc => Current == ListPlace.ThisPc && status is { IsFine: true };
+    public bool ShowsOnline => Current == ListPlace.Online && status is { Running: true };
+    public string SavedTitle => status is { IsOnWebServer: true } ? "Address and access key" : "Address and password";
+    public string SwitchBackText => status?.Problem == null ? "Your online list stays where it is."
+        : "You can use it meanwhile. It is a separate list: new to-dos there won’t appear online.";
+    /// <summary>The form for an online list is open. A question lies over
+    /// it.</summary>
+    public bool IsConnecting => connecting;
+    public bool ShowsConnect => connecting && !HasQuestion;
+    /// <summary>How a switch that wasn't begun in the form went.</summary>
+    public bool ShowsResult => HasResult && !connecting;
 
     public DatabaseTarget Target
     {
@@ -230,18 +207,32 @@ public sealed class YourListModel : Observable
     }
 
     /// <summary>What is going on: "Testing…", or empty.</summary>
-    public string Working { get => working; private set { if (Set(ref working, value)) { Raise(nameof(IsWorking)); RaiseReady(); RaiseWorking(); } } }
+    public string Working
+    {
+        get => working;
+        private set
+        {
+            if (!Set(ref working, value)) return;
+            Raise(nameof(IsWorking)); Raise(nameof(WorkingThen)); Raise(nameof(HasWorkingThen));
+            RaiseReady();
+            RaiseWorking();
+        }
+    }
     public bool IsWorking => working.Length > 0;
-    /// <summary>The copy section shows its own progress.</summary>
-    public bool ShowsWorking => IsWorking && !Copy.IsChecking;
+    /// <summary>A free host stops a server that nobody uses.</summary>
+    public string WorkingThen => connecting && target.IsWebServer && working == Connecting ? "If your server was asleep, this can take a minute." : "";
+    public bool HasWorkingThen => WorkingThen.Length > 0;
+    const string Connecting = "Connecting…";
+    /// <summary>The form and the copy dialog show their own progress.</summary>
+    public bool ShowsWorking => IsWorking && !Copy.IsOpen && !connecting;
     internal void RaiseWorking() => Raise(nameof(ShowsWorking));
     public bool IsFree => !IsWorking && !busy && IsKnown;
     public bool CanChoose => !IsWorking;
-    public bool CanUseOnline => IsFree && !target.IsEmpty;
+    public bool CanConnect => IsFree && target.IsReady;
 
     void RaiseReady()
     {
-        Raise(nameof(IsFree)); Raise(nameof(CanChoose)); Raise(nameof(CanUseOnline));
+        Raise(nameof(IsFree)); Raise(nameof(CanChoose)); Raise(nameof(CanConnect));
         foreach (var n in new[] { StatusNotice, moved, offer, result })
             if (n != null) n.CanPress = IsFree;
         Copy.RaiseReady();
@@ -255,13 +246,12 @@ public sealed class YourListModel : Observable
         RaiseReady();
     }
 
-    void ShowPlaces()
+    void ShowAll()
     {
-        foreach (var p in Places) p.Show(p.Place == choice, IsKnown && p.Place == Current);
-        foreach (var name in new[] { nameof(Choice), nameof(HasMoved), nameof(HasOffer), nameof(ShowsThisPc), nameof(ShowsSaved), nameof(ShowsMeanwhile),
-                     nameof(ShowsOnline), nameof(ShowsCopy), nameof(ShowsSync), nameof(CanCancelChange) })
+        foreach (var name in new[] { nameof(Choice), nameof(Current), nameof(HasMoved), nameof(HasOffer), nameof(ShowsThisPc), nameof(ShowsOnline),
+                     nameof(SavedTitle), nameof(SwitchBackText), nameof(IsConnecting), nameof(ShowsConnect), nameof(ShowsResult), nameof(ShowsSync) })
             Raise(name);
-        Copy.RaiseShown();
+        RaiseWorking();
     }
 
     // Following `todo status`
@@ -277,7 +267,7 @@ public sealed class YourListModel : Observable
         if (now != null && (before == null || before.Place != now.Place))
         {
             choice = now.Place;
-            changing = false;
+            connecting = false;
             // Go() does this itself when it is done.
             if (!IsWorking)
             {
@@ -289,10 +279,10 @@ public sealed class YourListModel : Observable
         else if (now != null && now.OnlineAddress != before?.OnlineAddress)
         {
             // Changed with `todo config set` outside the app.
-            if (!IsWorking && !changing && target.Address == target.SavedAddress && target.Password.Length == 0) Fill();
+            if (!IsWorking && !connecting && target.Address == target.SavedAddress && target.Password.Length == 0) Fill();
             if (!IsWorking) Copy.PlaceChanged();
         }
-        ShowPlaces();
+        ShowAll();
         RaiseReady();
     }
 
@@ -315,14 +305,14 @@ public sealed class YourListModel : Observable
     {
         if (s == null) return new Notice(true, "Checking…", icon: Icon.None);
         if (!s.Running)
-            return new Notice(false, "Agents can’t save or read to-dos until you start it again. Nothing was lost.", "Your list is stopped.",
+            return new Notice(false, "Your AI apps can’t use it until you start it again. Nothing was lost.", "Your list is stopped",
                 s.ProblemDetail, button: "Start", action: work.StartServer);
         var heading = (s.Place, s.IsFine) switch
         {
-            (ListPlace.ThisPc, true) => "Your list is on this PC.",
-            (ListPlace.ThisPc, _) => "Can’t open the list on this PC.",
-            (ListPlace.Online, true) => string.IsNullOrEmpty(s.Provider) ? "Your list is online." : $"Your list is online, in {s.Provider}.",
-            _ => "Can’t open your online list.",
+            (ListPlace.ThisPc, true) => "Your list is on this PC",
+            (ListPlace.ThisPc, _) => "Can’t open the list on this PC",
+            (ListPlace.Online, true) => "Your list is online",
+            _ => "Can’t open your online list",
         };
         if (s.Problem is { } problem)
             return new Notice(false, FormModel.Sentence(problem) + (s.Place == ListPlace.Online ? " It keeps trying, and nothing was lost." : ""),
@@ -330,37 +320,44 @@ public sealed class YourListModel : Observable
         return new Notice(true, s.Place switch
         {
             ListPlace.ThisPc => "Only this computer can use it.",
-            // With a copy on this PC it works without a connection too.
-            _ => Sync.IsOn ? $"It is kept at {s.Database}." : $"Connected to {s.Database}.",
+            _ => string.IsNullOrEmpty(s.Provider) ? $"At {s.Database}." : $"In {s.Provider}, at {s.Database}.",
         }, heading);
     }
 
     // The user's choices
 
-    public void Choose(ListPlace place)
+    /// <summary>"Set up…" and "Change…": opens the form for an online list,
+    /// with the address that is used or was used before.</summary>
+    public void BeginConnect()
     {
-        if (!CanChoose || Question != null) { ShowPlaces(); return; }
-        if (place != choice)
-        {
-            Result = null;
-            if (place != Current) Moved = null;
-        }
-        choice = place;
-        ShowPlaces();
-    }
-
-    public void ChangeSaved()
-    {
-        Target = new DatabaseTarget(status?.OnlineAddress);
-        changing = true;
-        ShowPlaces();
-    }
-
-    public void CancelChange()
-    {
-        changing = false;
+        if (!CanChoose || HasQuestion || !IsKnown) return;
         Result = null;
-        ShowPlaces();
+        Moved = null;
+        Fill();
+        choice = ListPlace.Online;
+        connecting = true;
+        ShowAll();
+        RaiseReady();
+    }
+
+    public void CancelConnect()
+    {
+        if (IsWorking) return;
+        connecting = false;
+        choice = Current;
+        Result = null;
+        Fill();
+        ShowAll();
+    }
+
+    /// <summary>"Use the list on this PC instead": always asks.</summary>
+    public async Task SwitchBack()
+    {
+        if (!IsFree || HasQuestion || Current == ListPlace.ThisPc) return;
+        Result = null;
+        choice = ListPlace.ThisPc;
+        await Ask();
+        if (!HasQuestion) choice = Current;
     }
 
     /// <summary>The window was closed: typed passwords don't stay around.</summary>
@@ -384,11 +381,11 @@ public sealed class YourListModel : Observable
     {
         Question = null;
         Result = null;
-        changing = false;
+        connecting = false;
         choice = Current;
         Fill();
         Copy.Close();
-        ShowPlaces();
+        ShowAll();
     }
 
     /// <summary>The window was opened.</summary>
@@ -400,18 +397,11 @@ public sealed class YourListModel : Observable
 
     // Testing and switching
 
-    public async Task Test()
-    {
-        if (!IsFree) return;
-        try { await Test(choice); }
-        finally { Done(); }
-    }
-
-    /// <summary>Tests a place and says how it went; null when it can't be
-    /// used.</summary>
+    /// <summary>Tests a place; null, with the reason as the result, when it
+    /// can't be used.</summary>
     async Task<DatabaseAnswer?> Test(ListPlace place)
     {
-        Working = "Testing the connection…";
+        Working = Connecting;
         Result = null;
         var a = await work.TestDatabase(place, TargetFor(place));
         if (!a.Ok)
@@ -419,8 +409,6 @@ public sealed class YourListModel : Observable
             Result = Unchanged(a);
             return null;
         }
-        if (place == ListPlace.Online)
-            Result = new Notice(true, a.Items == 0 ? "Connected. This database has no to-dos yet." : $"Connected. This database already has {ListPlaces.ToDos(a.Items)}.");
         return a;
     }
 
@@ -430,24 +418,26 @@ public sealed class YourListModel : Observable
 
     static Notice Unchanged(DatabaseAnswer a) => new(false, Why(a), detail: a.Detail, then: "Nothing changed; you are still using the same list.");
 
-    /// <summary>"Use this list…": tests it, counts what could come along, and
-    /// asks.</summary>
-    public async Task Ask() => Question = await Prepare() ?? Question;
+    /// <summary>Tests the list, counts what could come along, and asks.</summary>
+    async Task Ask() => Question = await Prepare() ?? Question;
 
-    /// <summary>For setup: asks only if the list in use has to-dos, or can't
-    /// be read, so that none are left behind silently, or if other devices with
-    /// an older version would lose the new list.</summary>
-    public async Task AskIfNeeded()
+    /// <summary>The form's Connect. It asks only if the list in use has
+    /// to-dos, or can't be read, so that none are left behind silently, or if
+    /// other devices with an older version would lose the new list. The same
+    /// list with a new key or password needs no question.</summary>
+    public async Task Connect()
     {
+        if (!connecting || !CanConnect) return;
+        var same = Current == ListPlace.Online && target.Address == status?.OnlineAddress && !target.UsesParts;
         if (await Prepare() is not { } q) return;
-        if (!q.LeavesNothing || q.Upgrades)
+        if ((!q.LeavesNothing && !same) || q.Upgrades)
         {
             Question = q;
             return;
         }
         await Go(q);
         if (Current == q.To && Moved is { IsGood: true })
-            Moved = new Notice(true, q.ListWasEmpty ? "This is a new list, with no to-dos yet." : $"This list already has {ListPlaces.ToDos(q.Items)}.");
+            Moved = new Notice(true, "Connected. " + (q.ListWasEmpty ? "This list has no to-dos yet." : $"This list has {ListPlaces.ToDos(q.Items)}."));
     }
 
     async Task<MoveQuestion?> Prepare()
@@ -472,11 +462,17 @@ public sealed class YourListModel : Observable
         finally { Done(); }
     }
 
-    public void Cancel() => Question = null;
+    public void Cancel()
+    {
+        Question = null;
+        if (!connecting) choice = Current;
+    }
 
-    public async Task Go()
+    /// <summary>Goes ahead, with the green button's answer or the other one.</summary>
+    public async Task Go(bool other = false)
     {
         if (Question is not { } q || !IsFree) return;
+        if (other) q.Bring = !q.Bring;
         Question = null;
         await Go(q);
     }
@@ -500,14 +496,15 @@ public sealed class YourListModel : Observable
                 return;
             }
             Result = null;
-            changing = false;
+            connecting = false;
             Fill();
-            ShowPlaces();
+            ShowAll();
             if (q.Bring) await CopyAlong(q.From);
             else Moved = new Notice(true, "Switched. Nothing was copied.");
         }
         finally
         {
+            if (!connecting) choice = Current;
             Done();
             Copy.PlaceChanged();
         }
@@ -546,7 +543,7 @@ public sealed class YourListModel : Observable
         RaiseReady();
     }
 
-    internal void CopyOpened() => Raise(nameof(HasOffer));
+    internal void CopyOpened() { Raise(nameof(HasOffer)); RaiseWorking(); }
 
     internal async Task<DatabaseAnswer> RunCopy(ListPlace from, DatabaseTarget? target, bool dryRun)
     {
@@ -562,7 +559,8 @@ public sealed class YourListModel : Observable
     }
 }
 
-/// <summary>Advanced: a one-time copy into the list in use.</summary>
+/// <summary>Settings › Advanced: a one-time copy into the list in use, in a
+/// dialog of its own.</summary>
 public sealed class CopyModel : Observable
 {
     readonly YourListModel page;
@@ -606,23 +604,21 @@ public sealed class CopyModel : Observable
     }
     public DatabaseTarget Target => target;
 
-    public bool IsShown => page.ShowsCopy;
-    internal void RaiseShown() => Raise(nameof(IsShown));
-
-    public string Intro => $"A one-time copy into the list you are using now, {(page.Current == ListPlace.Online ? "your online list" : "the one on this PC")}. To copy the other way, switch lists above: your to-dos can come along.";
+    public string Intro => $"They are added to the list you use now, {(page.Current == ListPlace.Online ? "your online list" : "the one on this PC")}. The other list isn’t changed.";
+    public string CloseButton => done ? "Done" : "Cancel";
 
     public Notice? Notice { get => notice; private set { if (Set(ref notice, value)) Raise(nameof(HasNotice)); } }
     public bool HasNotice => notice != null;
     public bool IsChecking => checking;
     public bool HasButton => !done && !checking && (counted ? count > 0 || another : another || failed);
     public string Button => counted && count > 0 ? $"Copy {ListPlaces.ToDos(count)}" : "Check";
-    public bool CanPress => page.IsFree && !checking && !(another && target.IsEmpty);
+    public bool CanPress => page.IsFree && !checking && !(another && !target.IsReady);
 
     internal void RaiseReady() => Raise(nameof(CanPress));
 
     void ShowAll()
     {
-        foreach (var n in new[] { nameof(HasOther), nameof(OtherTitle), nameof(IsOther), nameof(IsAnother), nameof(Intro), nameof(IsChecking), nameof(HasButton), nameof(Button), nameof(CanPress) })
+        foreach (var n in new[] { nameof(HasOther), nameof(OtherTitle), nameof(IsOther), nameof(IsAnother), nameof(Intro), nameof(CloseButton), nameof(IsChecking), nameof(HasButton), nameof(Button), nameof(CanPress) })
             Raise(n);
         page.RaiseWorking();
     }
@@ -633,8 +629,10 @@ public sealed class CopyModel : Observable
         Start();
     }
 
-    internal void Close()
+    /// <summary>Closes the dialog and forgets what was typed.</summary>
+    public void Close()
     {
+        if (checking && page.IsWorking) return; // it is copying
         NewTarget();
         another = Other == null;
         IsOpen = false;
@@ -691,7 +689,7 @@ public sealed class CopyModel : Observable
             var projects = a.Projects == 0 ? "" : a.Projects == 1 ? " in 1 project" : $" in {a.Projects} projects";
             Notice = a.Items == 0
                 ? new Notice(true, a.Skipped == 0 ? "That list has no to-dos." : "There is nothing new to copy." + Skipped(a), icon: Icon.Info)
-                : new Notice(true, $"{ListPlaces.ToDos(a.Items)}{projects} will be added.{Skipped(a)}", then: "The other list is only read.", icon: Icon.Info);
+                : new Notice(true, $"{ListPlaces.ToDos(a.Items)}{projects} will be added.{Skipped(a)}", icon: Icon.Info);
         }
         else
         {

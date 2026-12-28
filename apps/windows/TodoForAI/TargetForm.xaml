@@ -1,0 +1,83 @@
+<UserControl x:Class="TodoForAI.TargetForm"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d"
+             xmlns:local="clr-namespace:TodoForAI"
+             xmlns:core="clr-namespace:TodoForAI.Core"
+             d:DataContext="{d:DesignInstance core:DatabaseTarget}" Focusable="False">
+    <!-- An online list as typed in: one field for the address of a web server
+         or a database. What else is asked follows from the address. -->
+    <StackPanel>
+        <StackPanel Visibility="{Binding IsWhole, Converter={StaticResource Show}}">
+            <TextBlock Text="Address of your list" Style="{StaticResource FieldLabel}" />
+            <TextBox x:Name="AddressBox" Style="{StaticResource Field}" Text="{Binding Address, UpdateSourceTrigger=PropertyChanged}"
+                     local:Ui.Placeholder="https://…" AutomationProperties.Name="Address of your list" />
+        </StackPanel>
+        <StackPanel Visibility="{Binding IsUnknown, Converter={StaticResource Show}}" Margin="0,8,0,0">
+            <TextBlock Style="{StaticResource Secondary}" FontSize="13" Text="Enter your online Fetchup hosting link or a Postgres connection URL." />
+            <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                <Button Style="{StaticResource TextLink}" FontSize="13" Content="I don’t have one yet" Click="Guide_Click"
+                        ToolTip="Opens a guide in the browser" />
+                <Button Style="{StaticResource TextLink}" FontSize="13" Content="Enter database details" Margin="20,0,0,0" Click="Parts_Click" />
+            </StackPanel>
+        </StackPanel>
+
+        <StackPanel Orientation="Horizontal" Margin="0,8,0,0" Visibility="{Binding IsWebServer, Converter={StaticResource Show}}">
+            <local:Glyph Kind="Done" IconSize="16" Foreground="{DynamicResource DoneBrush}" Margin="0,0,8,0" />
+            <TextBlock Text="Fetchup web server" FontSize="13" VerticalAlignment="Center" />
+        </StackPanel>
+        <DockPanel Margin="0,6,0,0" Visibility="{Binding IsDatabase, Converter={StaticResource Show}}">
+            <Button DockPanel.Dock="Right" Style="{StaticResource TextLink}" FontSize="13" Content="Enter the parts separately" Click="Parts_Click"
+                    Visibility="{Binding IsWhole, Converter={StaticResource Show}}" />
+            <Button DockPanel.Dock="Right" Style="{StaticResource TextLink}" FontSize="13" Content="Paste an address instead" Click="Whole_Click"
+                    Visibility="{Binding UsesParts, Converter={StaticResource Show}}" />
+            <local:Glyph DockPanel.Dock="Left" Kind="Done" IconSize="16" Foreground="{DynamicResource DoneBrush}" Margin="0,0,8,0"
+                         Visibility="{Binding IsDatabaseAddress, Converter={StaticResource Show}}" />
+            <TextBlock Text="Online database" FontSize="13" VerticalAlignment="Center" />
+        </DockPanel>
+
+        <Grid Margin="0,10,0,0" Visibility="{Binding UsesParts, Converter={StaticResource Show}}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="12" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="12" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <StackPanel>
+                <TextBlock Text="Host" Style="{StaticResource FieldLabel}" />
+                <TextBox x:Name="HostBox" Style="{StaticResource Field}" Text="{Binding Host, UpdateSourceTrigger=PropertyChanged}"
+                         local:Ui.Placeholder="db.example.com" AutomationProperties.Name="Host" />
+            </StackPanel>
+            <StackPanel Grid.Column="2">
+                <TextBlock Text="Port" Style="{StaticResource FieldLabel}" />
+                <TextBox Style="{StaticResource Field}" Text="{Binding Port, UpdateSourceTrigger=PropertyChanged}"
+                         local:Ui.Placeholder="5432" AutomationProperties.Name="Port" />
+            </StackPanel>
+            <StackPanel Grid.Row="2">
+                <TextBlock Text="Database" Style="{StaticResource FieldLabel}" />
+                <TextBox Style="{StaticResource Field}" Text="{Binding Database, UpdateSourceTrigger=PropertyChanged}"
+                         local:Ui.Placeholder="postgres" AutomationProperties.Name="Database" />
+            </StackPanel>
+            <StackPanel Grid.Row="2" Grid.Column="2">
+                <TextBlock Text="User" Style="{StaticResource FieldLabel}" />
+                <TextBox Style="{StaticResource Field}" Text="{Binding User, UpdateSourceTrigger=PropertyChanged}"
+                         AutomationProperties.Name="User" />
+            </StackPanel>
+        </Grid>
+
+        <StackPanel Margin="0,14,0,0" Visibility="{Binding IsKnown, Converter={StaticResource Show}}">
+            <TextBlock Text="{Binding SecretLabel}" Style="{StaticResource FieldLabel}" />
+            <PasswordBox Style="{StaticResource SecretField}" local:Ui.Password="{Binding Password, Mode=TwoWay}"
+                         local:Ui.Placeholder="{Binding PasswordHint}" AutomationProperties.Name="{Binding SecretLabel}"
+                         AutomationProperties.HelpText="{Binding SecretHelp}" />
+            <TextBlock Text="{Binding SecretHelp}" Style="{StaticResource Secondary}" FontSize="13" Margin="0,8,0,0"
+                       Visibility="{Binding HasSecretHelp, Converter={StaticResource Show}}" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

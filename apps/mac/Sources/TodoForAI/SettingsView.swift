@@ -2,10 +2,11 @@ import AppKit
 import SwiftUI
 
 enum SettingsTab: Hashable {
-    case general, agents, list
+    case general, agents, list, advanced
 }
 
-/// Settings: server and command-line tool, agents, where the list is kept.
+/// Settings: General, AI Apps, Your List, and Advanced for what nobody needs
+/// every day.
 /// A page of the main window that doesn't need the list, so it can also be
 /// reached when the list doesn't open.
 struct SettingsView: View {
@@ -15,8 +16,11 @@ struct SettingsView: View {
         NavigationSplitView {
             List(selection: Binding(get: { Optional(state.settingsTab) }, set: { if let t = $0 { state.settingsTab = t } })) {
                 Label("General", systemImage: "gearshape").tag(SettingsTab.general)
-                Label("Agents", systemImage: "sparkles").tag(SettingsTab.agents)
+                Label("AI Apps", systemImage: "powerplug").tag(SettingsTab.agents)
                 Label("Your List", systemImage: "checklist").tag(SettingsTab.list)
+                Section {
+                    Label("Advanced", systemImage: "slider.horizontal.3").tag(SettingsTab.advanced)
+                }
             }
             .listStyle(.sidebar)
             .toolbar(removing: .sidebarToggle)
@@ -27,6 +31,7 @@ struct SettingsView: View {
                 case .general: GeneralSettings()
                 case .agents: AgentSettings()
                 case .list: YourListSettings()
+                case .advanced: AdvancedSettings()
                 }
             }
             .scrollContentBackground(.hidden)
@@ -66,125 +71,112 @@ struct ResultLine: View {
 }
 
 private struct GeneralSettings: View {
-    @Environment(AppState.self) private var state
-
     var body: some View {
         Form {
             if Instance.isSideBySide {
                 Text(Instance.explanation).foregroundStyle(.secondary)
             }
-            LoginSettings()
-            NotificationSettings()
-            QuickAddSettings()
-            Section("Server") {
-                LabeledContent("Status", value: state.statusLine)
-                LabeledContent("Server starts at login") {
-                    HStack {
-                        Text(loginText)
-                        Button("Login Items…") { state.allowInLoginItems() }
-                            .disabled(Instance.isSideBySide)
-                    }
-                }
-                HStack {
-                    if state.status?.running == true {
-                        Button("Stop Server") { Task { await state.stopServer() } }
-                        Button("Restart") { Task { await state.restartServer() } }
-                    } else {
-                        Button("Start Server") { Task { await state.startServer() } }
-                    }
-                }
-                .disabled(state.busy)
-            }
-            Section("Command-line tool") {
-                if let cli = state.status?.cli {
-                    LabeledContent("Installed at", value: cli)
-                } else {
-                    LabeledContent("Not installed") {
-                        Button("Install…") { Task { await state.installCommandLineTool() } }
-                            .disabled(state.busy || Instance.isSideBySide)
-                    }
-                }
-            }
-            Section("Data") {
-                if let folder = state.status?.dataFolder {
-                    LabeledContent("Folder") {
-                        HStack {
-                            Text(folder).lineLimit(1).truncationMode(.middle)
-                            Button("Show") {
-                                NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: folder)])
-                            }
-                        }
-                    }
-                }
-            }
-            if Updater.shared.isAvailable { UpdateSettings() }
-            LicenseSettings()
             Section {
-                LabeledContent("Remove Fetchup from this Mac") {
-                    Button("Uninstall…", role: .destructive) { showUninstall = true }
-                        .disabled(state.busy || Instance.isSideBySide)
+                LoginSettings()
+                NotificationSettings()
+                QuickAddSettings()
+                if Updater.shared.isAvailable {
+                    SettingRow(title: "Updates", text: "You have version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?").") {
+                        Button("Check Now") { Updater.shared.checkForUpdates() }
+                    }
                 }
             }
             ResultLine()
         }
         .formStyle(.grouped)
-        .sheet(isPresented: $showUninstall) { UninstallSheet() }
     }
+}
 
+/// What works by itself, for those who want to look or change it.
+private struct AdvancedSettings: View {
+    @Environment(AppState.self) private var state
     @State private var showUninstall = false
+    @State private var showCopy = false
+    @State private var checksDaily = Updater.shared.checksAutomatically
+
+    private let license = Bundle.main.url(forResource: "LICENSE", withExtension: "txt")
+    private let notices = Bundle.main.url(forResource: "THIRD-PARTY-NOTICES", withExtension: "txt")
+
+    var body: some View {
+        Form {
+            Section {
+                SettingRow(title: "Server", text: state.statusLine + (state.status?.running == true ? ". It connects your AI apps to your list." : "")) {
+                    if state.status?.running == true {
+                        Button("Stop") { Task { await state.stopServer() } }
+                        Button("Restart") { Task { await state.restartServer() } }
+                    } else {
+                        Button("Start") { Task { await state.startServer() } }
+                    }
+                }
+                .disabled(state.busy)
+                SettingRow(title: "Start the server when I log in", text: loginText, isWarning: state.service == .needsApproval) {
+                    Button("Login Items…") { state.allowInLoginItems() }.disabled(Instance.isSideBySide)
+                }
+                SettingRow(title: "Copy to-dos from another list", text: "Adds them to the list you use now.") {
+                    Button("Copy…") { showCopy = true }.disabled(state.busy || state.status?.running != true)
+                }
+                DownloadRow()
+                SettingRow(title: "Command-line tool", text: state.status?.cli.map { "Installed at \($0)" } ?? "Use todo in a terminal. Asks for your password.") {
+                    if state.status != nil, state.status?.cli == nil {
+                        Button("Install…") { Task { await state.installCommandLineTool() } }
+                            .disabled(state.busy || Instance.isSideBySide)
+                    }
+                }
+                if let folder = state.status?.dataFolder {
+                    SettingRow(title: "Data folder", text: folder) {
+                        Button("Show") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: folder)]) }
+                    }
+                }
+                if Updater.shared.isAvailable {
+                    SettingRow(title: "Check for updates every day") {
+                        Toggle("Check for updates every day", isOn: $checksDaily).labelsHidden().toggleStyle(.switch)
+                            .onChange(of: checksDaily) { Updater.shared.checksAutomatically = checksDaily }
+                    }
+                }
+                // The build script adds both files; `swift run` has none.
+                if let license, let notices {
+                    SettingRow(title: "Licenses", text: "Open source, under the MIT license. It includes software made by others.") {
+                        Button("License") { NSWorkspace.shared.open(license) }
+                        Button("Third-Party Notices") { NSWorkspace.shared.open(notices) }
+                    }
+                }
+                SettingRow(title: "Uninstall Fetchup", text: "You can keep your list.") {
+                    Button("Uninstall…") { showUninstall = true }.disabled(state.busy || Instance.isSideBySide)
+                }
+            } header: {
+                Text("You don’t need anything here for everyday use.").font(.body).foregroundStyle(.secondary)
+            }
+            ResultLine()
+        }
+        .formStyle(.grouped)
+        .sheet(isPresented: $showUninstall) { UninstallSheet() }
+        .sheet(isPresented: $showCopy) { CopySheet() }
+    }
 
     private var loginText: String {
         switch state.service {
         case .on: "On"
-        case .needsApproval: "Turned off"
+        case .needsApproval: "Turned off in System Settings"
         case .off: "Off"
         case .unavailable: Instance.isSideBySide ? "Not for this copy" : "Only in the built app"
         }
     }
 }
 
-private struct UpdateSettings: View {
-    @State private var automatic = Updater.shared.checksAutomatically
-
-    var body: some View {
-        Section("Updates") {
-            Toggle("Check for updates every day", isOn: $automatic)
-                .onChange(of: automatic) { Updater.shared.checksAutomatically = automatic }
-            LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
-            Button("Check Now") { Updater.shared.checkForUpdates() }
-        }
-    }
-}
-
-/// The app's own license and those of the software inside it. The build
-/// script adds both files; `swift run` has none.
-private struct LicenseSettings: View {
-    private let license = Bundle.main.url(forResource: "LICENSE", withExtension: "txt")
-    private let notices = Bundle.main.url(forResource: "THIRD-PARTY-NOTICES", withExtension: "txt")
-
-    var body: some View {
-        if let license, let notices {
-            Section("Licenses") {
-                LabeledContent("Fetchup is open source (MIT)") {
-                    Button("License") { NSWorkspace.shared.open(license) }
-                }
-                LabeledContent("Software made by others") {
-                    Button("Third-Party Notices") { NSWorkspace.shared.open(notices) }
-                }
-            }
-        }
-    }
-}
-
-/// The app's own login item. The server's is under Server.
+/// The app's own login item. The server's is under Advanced.
 private struct LoginSettings: View {
     private var item: LoginItem { .shared }
 
     var body: some View {
-        Section("When you log in") {
+        Group {
             Toggle(isOn: Binding(get: { item.state == .on }, set: { on in Task { await item.set(on) } })) {
-                Text("Open Fetchup in the menu bar")
-                Text(LoginItem.isAvailable || Instance.isSideBySide ? "Without a window. The server doesn’t need this to start."
+                Text("Open Fetchup when I log in")
+                Text(LoginItem.isAvailable || Instance.isSideBySide ? "It waits in the menu bar. No window opens."
                      : "Move Fetchup to the Applications folder to use this.")
             }
             .disabled(!LoginItem.isAvailable)
@@ -210,10 +202,10 @@ private struct NotificationSettings: View {
     @Bindable private var notifier = Notifier.shared
 
     var body: some View {
-        Section("Notifications") {
+        Group {
             Toggle(isOn: $notifier.isOn) {
-                Text("When an agent asks something")
-                Text("You can answer from the notification. Finished work never sends one.")
+                Text("Notify me when an AI asks me something")
+                Text("You can answer in the notification.")
             }
             .disabled(notifier.permission == .unavailable)
             if notifier.isOn, notifier.permission == .denied {
@@ -236,9 +228,12 @@ private struct QuickAddSettings: View {
     private var hotKey: HotKey { .shared }
 
     var body: some View {
-        Section("Quick Add") {
-            Picker("Shortcut that works in every app", selection: Binding(get: { hotKey.choice }, set: { hotKey.choose($0) })) {
+        Group {
+            Picker(selection: Binding(get: { hotKey.choice }, set: { hotKey.choose($0) })) {
                 ForEach(HotKey.Choice.allCases) { Text($0.label).tag($0) }
+            } label: {
+                Text("Add a to-do from anywhere")
+                Text("A shortcut that works in every app.")
             }
             if let problem = hotKey.problem {
                 Label(problem, systemImage: "exclamationmark.triangle.fill")
@@ -251,75 +246,58 @@ private struct QuickAddSettings: View {
 
 private struct AgentSettings: View {
     @Environment(AppState.self) private var state
+    /// Apps whose parts are shown.
+    @State private var open: Set<String> = []
 
     var body: some View {
+        let groups = AgentGroup.from(state.status?.agents)
+        let others = AgentGroup.notHere(state.status?.agents)
         Form {
             Section {
-                ForEach(state.status?.agents ?? []) { agent in
-                    AgentRow(agent: agent)
+                if state.status == nil { Text("Looking for your AI apps…").foregroundStyle(.secondary) }
+                ForEach(groups) { group in
+                    SettingRow(title: group.name, text: group.says(toReopen: state.toReopen), isWarning: group.isWarning(toReopen: state.toReopen)) {
+                        if !group.needGuide.isEmpty {
+                            Button("Add Guide") { Task { await state.setAgents(group.needGuide, enabled: true) } }
+                                .help("Installs a short guide that teaches \(group.name) to use the list well")
+                        }
+                        if group.hasParts {
+                            Button(open.contains(group.id) ? "Hide" : "Choose") {
+                                if open.contains(group.id) { open.remove(group.id) } else { open.insert(group.id) }
+                            }
+                            .buttonStyle(.link)
+                            .tint(Theme.link)
+                            .accessibilityLabel("Choose which parts of \(group.name)")
+                        }
+                        toggle(group.name, isOn: group.isOn) { on in await state.setAgents(group.toSwitch(on: on), enabled: on) }
+                    }
+                    .help(group.hasParts ? "" : group.members[0].configPath)
+                    if open.contains(group.id) {
+                        ForEach(group.members) { agent in
+                            SettingRow(title: group.partName(agent), text: agent.problem ?? agent.configPath, isWarning: agent.problem != nil) {
+                                toggle(agent.name, isOn: agent.configured) { on in await state.setAgent(agent, enabled: on) }
+                            }
+                            .padding(.leading, 22)
+                        }
+                    }
                 }
+            } header: {
+                Text("These apps can read your list and add to it.").font(.body).foregroundStyle(.secondary)
             } footer: {
-                Text("Each agent runs `todo mcp`, which follows the Your List setting, so moving your list needs no change here. Restart an agent after turning it on.")
-                    .foregroundStyle(.secondary)
+                if state.status != nil, !others.isEmpty {
+                    Text("Fetchup \(groups.isEmpty ? "" : "also ")works with \(others). \(others.contains(" and ") ? "They show" : "It shows") up here once installed on this Mac.")
+                        .foregroundStyle(.secondary)
+                }
             }
+            .disabled(state.busy || Instance.isSideBySide)
             ResultLine()
         }
         .formStyle(.grouped)
     }
-}
 
-/// One agent with an on/off switch; shared by Settings and the setup screen.
-struct AgentRow: View {
-    @Environment(AppState.self) private var state
-    let agent: AgentStatus
-    /// During setup, the box of an agent that isn't connected yet only
-    /// chooses, and "Set Up" connects. Otherwise a click acts at once.
-    var isSetup = false
-
-    var body: some View {
-        HStack {
-            toggle
-            if agent.needsGuide == true, !Instance.isSideBySide {
-                Button("Add Guide") { Task { await state.setAgent(agent, enabled: true) } }
-                    .disabled(state.busy)
-                    .help("Installs a short guide that teaches \(agent.name) to use the list well")
-            }
-        }
-    }
-
-    private var toggle: some View {
-        Toggle(isOn: Binding(
-            get: { isOn },
-            set: { on in choose(on) }
-        )) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(agent.name)
-                Text(detail)
-                    .font(.caption)
-                    .foregroundStyle(agent.problem == nil ? Color.secondary : Theme.needs)
-                    .lineLimit(2)
-            }
-        }
-        .disabled(state.busy || Instance.isSideBySide || (!agent.installed && !agent.configured))
-    }
-
-    private var isOn: Bool {
-        isSetup ? agent.isTicked(leavingOut: Pages.shared.agentsLeftOut) : agent.configured
-    }
-
-    private func choose(_ on: Bool) {
-        if isSetup {
-            if on { Pages.shared.agentsLeftOut.remove(agent.agent) } else { Pages.shared.agentsLeftOut.insert(agent.agent) }
-            guard agent.configured else { return }
-        }
-        Task { await state.setAgent(agent, enabled: on) }
-    }
-
-    private var detail: String {
-        if let p = agent.problem { return p }
-        if !agent.installed && !agent.configured { return "Not installed" }
-        if isSetup, !agent.configured { return isOn ? "Will be connected" : "Won't be connected" }
-        if agent.needsGuide == true { return "Works, but doesn't have the guide for agents yet" }
-        return agent.configPath
+    private func toggle(_ name: String, isOn: Bool, set: @escaping (Bool) async -> Void) -> some View {
+        Toggle(name, isOn: Binding(get: { isOn }, set: { on in Task { await set(on) } }))
+            .labelsHidden()
+            .toggleStyle(.switch)
     }
 }

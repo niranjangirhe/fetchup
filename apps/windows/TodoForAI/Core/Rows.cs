@@ -8,6 +8,7 @@ public enum Icon
 {
     None, Overview, Ask, Running, Ready, Done, Folder, Settings, Search, Plus, Copy, Check, Edit, More,
     Menu, Back, Close, Minimize, Maximize, Restore, Down, Info, Alert, Offline, Trash, Browser, Clock,
+    Plug, Sliders,
 }
 
 /// <summary>Activity is what happened to all to-dos, not a list of them.</summary>

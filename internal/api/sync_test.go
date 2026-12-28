@@ -82,7 +82,7 @@ func TestSyncOverHTTP(t *testing.T) {
 		t.Fatal(err)
 	}
 	log := slog.New(slog.DiscardHandler)
-	cp, err := replica.Open(ctx, admin, u.String(), db, log)
+	cp, err := replica.Open(ctx, admin, u.String(), replica.NewDatabase(db, u.String()), log)
 	if err != nil {
 		t.Fatal(err)
 	}

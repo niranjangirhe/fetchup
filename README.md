@@ -23,7 +23,7 @@ You need macOS 14 or later, on Apple Silicon or Intel.
 
 1. Download `Fetchup-<version>.dmg` from the [latest release](https://github.com/niranjangirhe/fetchup/releases/latest).
 2. Open it and drag **Fetchup** into Applications.
-3. Open Fetchup and click **Set Up**. It connects Claude Code, Codex, Antigravity and Antigravity IDE, installs the `todo` command, and asks where to keep your list.
+3. Open Fetchup and click **Continue**. It connects the AI apps it finds: Claude (its chat and Claude Code), Codex and Antigravity. Your list is kept on your Mac.
 
 The app updates itself.
 
@@ -35,7 +35,7 @@ You need Windows 10 or 11.
 
 1. Download `Fetchup-<version>-windows-setup.exe` from the [latest release](https://github.com/niranjangirhe/fetchup/releases/latest).
 2. Run it. It isn't signed yet: if Windows shows "Windows protected your PC", choose **More info › Run anyway**.
-3. Follow the setup window. It connects Claude Code, Codex, Antigravity and Antigravity IDE, installs the `todo` command, and asks where to keep your list.
+3. Click **Continue** in the setup window. It connects the AI apps it finds: Claude (its chat and Claude Code), Codex and Antigravity. It also installs the `todo` command. Your list is kept on your PC.
 
 The app updates itself.
 
@@ -152,10 +152,12 @@ Out of usage halfway through? Ask your agent for a handoff. It writes down what'
 
 By default on your own computer: the app runs a small private Postgres database in its data folder (`postgres/`). There is nothing to set up, it works offline, and only programs on your computer can reach it.
 
-Setup asks where to keep it. You can change that later in **Settings › Your List** (**Your list** on Windows):
+To use it on several devices, put it online: in **Settings › Your List** (**Your list** on Windows), choose **Set Up…** next to "Use it on other devices too". If you have a list online already, setup has a link for that. There is one field, for either of these:
 
-- **Only on this Mac** or **this PC**: the default.
-- **Online, for all your devices**: an online Postgres database you own, such as Neon or Supabase. Paste the address your provider shows, press **Test Connection**, then **Use This List…**. The app asks whether to bring your to-dos along. With an online list you can also [host the web page yourself](#host-it-yourself-on-render).
+- **The address of your Fetchup web version**, `https://…`, if you [host one](#host-it-yourself-on-render). It also asks for the access key.
+- **The address of an online Postgres database** you own, `postgresql://…`, such as one on Neon or Supabase.
+
+Both work the same afterwards. The app asks whether to bring your to-dos along.
 
 From a terminal, the same is done with these commands (they read the address from standard input, so it doesn't end up in your shell's history or the process list):
 
@@ -168,34 +170,37 @@ todo copy --from local --dry-run           # what would be copied into the list 
 todo copy --from local
 ```
 
+For a web version, the input is JSON with the key as the password: `{"address": "https://…", "password": "<access key>"}`.
+
 With `--to online` or `--to local`, `todo copy` copies out of the list in use instead.
 
 About an online list:
 
-- The connection is always encrypted, also to a Postgres you host yourself.
+- The connection is always encrypted, also to a server or a Postgres you host yourself.
 - On Supabase, use the **Session pooler** address; the direct one needs IPv6.
 - It is a separate list. Switching never deletes anything, and copies to-dos only if you choose that. If the new list doesn't open, the old setting is put back.
 - **Copying happens once**; it doesn't keep two lists in step. Either everything is copied or nothing. Only to-dos that aren't there yet are copied: one copied before is recognised even if it was edited since, and so is one that says exactly the same (title, summary, notes, status, project and context). What is already there stays as it is.
-- The app keeps a copy of it on each computer, so it is as fast as a local list and also works without a connection. What you change is sent in the background, and what waits is shown at the bottom left. If a to-do you changed was deleted on another device meanwhile, the app asks whether to restore it. `todo sync` exchanges changes right away. This copy is not the list "Only on this Mac": that one stays separate.
+- The app keeps a copy of it on each computer, so it is as fast as a local list and also works without a connection. What you change is sent in the background, and what waits is shown at the bottom left. If a to-do you changed was deleted on another device meanwhile, the app asks whether to restore it. `todo sync` exchanges changes right away. This copy is not the list you had on this computer before: that one stays separate.
 - A new version can change how the list is stored. Older versions then can't open it, so update the app on all your devices. A backup is saved first, in `backups/` in the data folder.
-- Changes made on another device show up by themselves while you use the list. After about five quiet minutes some databases (Neon) go to sleep, and the live connection ends so that they can; you see what changed when you return to the list. That goes for notifications too. Every device needs a version that does this.
+- A web version has to be about as new as the app. If it is older, the app asks you to [update it](docs/HOSTING.md#update-it) first.
+- Changes made on another device show up by themselves while you use the list. After some quiet minutes some databases (Neon) and hosts (Render) go to sleep, and the live connection ends so that they can; you see what changed when you return to the list. That goes for notifications too. Every device needs a version that does this.
 - On Supabase, live changes need the Session pooler address (port 5432), not the transaction pooler (port 6543).
 - Anyone with the address can read and change the whole list, so this is for one person's devices.
 - The address, with its password, is kept in `config.toml` in the data folder, readable only by you. It is never shown again, logged or sent to the web page.
 
 ### Uninstalling the Mac app
 
-Use **Settings › General › Uninstall…**. It stops the server, takes the server and the app out of Login Items, removes Fetchup from Claude Code, Codex and Antigravity, removes the `todo` command (an admin password may be needed for `/usr/local/bin/todo`), and moves the app to the Trash. Your items stay in `~/Library/Application Support/fetchup/` unless you choose **Delete everything**.
+Use **Settings › Advanced › Uninstall…**. It stops the server, takes the server and the app out of Login Items, removes Fetchup from Claude Code, Claude Chat, Codex and Antigravity, removes the `todo` command (an admin password may be needed for `/usr/local/bin/todo`), and moves the app to the Trash. Your items stay in `~/Library/Application Support/fetchup/` unless you choose **Delete the list on this Mac too**.
 
 Without the app, `todo uninstall` does the same from a terminal (`--delete-data` to delete the items too). If you only drag the app to the Trash, macOS removes the login items, but agents keep an entry pointing at a `todo` that no longer exists. Remove those with `claude mcp remove todo-for-ai`, or by deleting the `todo-for-ai` entry in `~/.codex/config.toml` and `~/.gemini/config/mcp_config.json`, plus `sudo rm /usr/local/bin/todo`.
 
 ### The Windows app
 
-The [installer](#install) works for your user only (no admin password) and puts Fetchup in the Start menu and the tray. The first window sets up the server, the `todo` command and your agents, and asks where to keep your list.
+The [installer](#install) works for your user only (no admin password) and puts Fetchup in the Start menu and the tray. The first window sets up the `todo` command and connects your AI apps. The server starts by itself.
 
 The app updates itself from GitHub releases. Your items are kept in `%LOCALAPPDATA%\fetchup`.
 
-To uninstall, first close the agents that use Fetchup: Windows can't delete a program they still have open. Then use **Settings › General › Uninstall…** (tick the box to delete your items too), or remove "Fetchup" in Windows Settings › Apps, which keeps your items. Both stop the server and its database, remove the startup task, the `todo` command and the Fetchup entry in each agent.
+To uninstall, first close the agents that use Fetchup: Windows can't delete a program they still have open. Then use **Settings › Advanced › Uninstall…** (it asks whether to delete your items too), or remove "Fetchup" in Windows Settings › Apps, which keeps your items. Both stop the server and its database, remove the startup task, the `todo` command and the Fetchup entry in each agent.
 
 ## Repository layout
 
@@ -217,7 +222,7 @@ internal/            The Go code behind it (only this repo can import it)
   auth/                Access tokens and browser sign-in links
   config/              config.toml (port, token, database)
   filelock/            lets one process at a time write a file
-  agents/              Adds Fetchup to Claude Code, Codex and Antigravity
+  agents/              Adds Fetchup to Claude Code, Claude Chat, Codex and Antigravity
   webui/               Serves the built viewer from inside the binary
   testutil/            Test helpers
 apps/
@@ -287,7 +292,7 @@ Ideas and feedback are welcome. Open an issue to discuss.
 
 ## License
 
-Fetchup is under the [MIT license](LICENSE). The apps also contain software made by others, under their own licenses. The full texts are in the apps, under **Settings › General › Licenses**:
+Fetchup is under the [MIT license](LICENSE). The apps also contain software made by others, under their own licenses. The full texts are in the apps, under **Settings › Advanced › Licenses**:
 
 | Software | License | In |
 |---|---|---|

@@ -21,6 +21,12 @@ public static class Ui
     /// <summary>Grey text in an empty text box.</summary>
     public static readonly DependencyProperty PlaceholderProperty = DependencyProperty.RegisterAttached(
         "Placeholder", typeof(string), typeof(Ui), new PropertyMetadata(""));
+    /// <summary>The icon of a page in Settings.</summary>
+    public static readonly DependencyProperty GlyphProperty = DependencyProperty.RegisterAttached(
+        "Glyph", typeof(Icon), typeof(Ui), new PropertyMetadata(Icon.None));
+    public static Icon GetGlyph(DependencyObject o) => (Icon)o.GetValue(GlyphProperty);
+    public static void SetGlyph(DependencyObject o, Icon value) => o.SetValue(GlyphProperty, value);
+
     public static string GetPlaceholder(DependencyObject o) => (string)o.GetValue(PlaceholderProperty);
     public static void SetPlaceholder(DependencyObject o, string value) => o.SetValue(PlaceholderProperty, value);
 

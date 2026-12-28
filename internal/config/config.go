@@ -32,9 +32,10 @@ type Config struct {
 	Port  int    `toml:"port"`
 	Token string `toml:"token"` // generated on first run; required on every request
 
-	// DatabaseURL is an online Postgres (postgres://user:password@host/name)
-	// to keep the list in. Empty: the private database on this computer.
-	// It holds a password, so never print or log it.
+	// DatabaseURL is where the list is kept online: a Postgres
+	// (postgres://user:password@host/name), or Fetchup's web version on a
+	// host (https://:key@host, internal/weblist). Empty: the private database
+	// on this computer. It holds a password, so never print or log it.
 	DatabaseURL string `toml:"database_url,omitempty"`
 
 	// SavedDatabaseURL is the online database used before switching to the
@@ -298,6 +299,15 @@ func lock(home string) (unlock func(), err error) {
 // this computer.
 func (c *Config) UsesCopy() bool { return c.DatabaseURL != "" && c.Sync != "off" }
 
+// OnWebServer reports whether the list is on a web server.
+func (c *Config) OnWebServer() bool { return IsWebServer(c.DatabaseURL) }
+
+// IsWebServer reports whether an online address is that of a web server and
+// not of a database.
+func IsWebServer(address string) bool {
+	return strings.HasPrefix(address, "https://") || strings.HasPrefix(address, "http://")
+}
+
 // Validate checks the values make sense.
 func (c *Config) Validate() error {
 	if c.Port < 1 || c.Port > 65535 {
@@ -333,12 +343,12 @@ func (c *Config) write(home string) error {
 	if err := os.WriteFile(tmp, []byte(b.String()), 0o600); err != nil {
 		return err
 	}
-	return replace(tmp, Path(home))
+	return Replace(tmp, Path(home))
 }
 
-// replace renames tmp to path. Windows refuses that while a program (the
+// Replace renames tmp to path. Windows refuses that while a program (the
 // app, another todo, a virus scanner) has path open, so it tries for a while.
-func replace(tmp, path string) error {
+func Replace(tmp, path string) error {
 	err := os.Rename(tmp, path)
 	if runtime.GOOS == "windows" {
 		for deadline := time.Now().Add(2 * time.Second); err != nil && time.Now().Before(deadline); {

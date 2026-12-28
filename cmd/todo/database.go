@@ -14,6 +14,7 @@ import (
 	"github.com/niranjangirhe/fetchup/internal/replica"
 	"github.com/niranjangirhe/fetchup/internal/server"
 	"github.com/niranjangirhe/fetchup/internal/store"
+	"github.com/niranjangirhe/fetchup/internal/weblist"
 )
 
 // openDatabase opens the online database from config.toml or, without one,
@@ -27,13 +28,15 @@ func openDatabase(ctx context.Context, home string, cfg *config.Config, log *slo
 		if !errors.Is(err, errNoCopy) {
 			return db, sync, close, err
 		}
-		sync.Problem = "The database on this computer doesn’t work, so your online list is used directly. Changes that waited here are safe, but stay here until it works again. Restarting the computer may help."
+		sync.Problem = noCopyProblem
 		sync.Detail = err.Error()
 		log.Error("can't keep a copy of the online list on this computer; using the online list directly", "err", err)
 	}
 	db, close, err = openPlain(ctx, home, cfg, log)
 	return db, sync, close, err
 }
+
+const noCopyProblem = "The database on this computer doesn’t work, so your online list is used directly. Changes that waited here are safe, but stay here until it works again. Restarting the computer may help."
 
 // errNoCopy means the trouble is on this computer, not with the online list.
 var errNoCopy = errors.New("the local database doesn't work")
@@ -56,7 +59,7 @@ func openWithCopy(ctx context.Context, home string, cfg *config.Config, log *slo
 		stop()
 		return nil, nil, nil, err
 	}
-	if c, err = replica.Open(ctx, pg.Address(), cfg.DatabaseURL, db, log); err != nil {
+	if c, err = replica.Open(ctx, pg.Address(), cfg.DatabaseURL, replica.NewDatabase(db, cfg.DatabaseURL), log); err != nil {
 		db.Close()
 		stop()
 		return nil, nil, nil, fmt.Errorf("%w: %w", errNoCopy, err)
@@ -111,9 +114,16 @@ func noteBackup(db *store.DB, log *slog.Logger) {
 	}
 }
 
-// databaseHost is the online database's host name, for messages: the
+// databaseHost is the online database's or web server's host name, for messages: the
 // address itself holds the password.
 func databaseHost(cfg *config.Config) (string, error) {
+	if cfg.OnWebServer() {
+		u, _, err := weblist.Split(cfg.DatabaseURL)
+		if err != nil {
+			return "", err
+		}
+		return u.Hostname(), nil
+	}
 	c, err := store.ParseAddress(cfg.DatabaseURL)
 	if err != nil {
 		return "", err
@@ -152,7 +162,7 @@ func serveDatabase(ctx context.Context, cfg *config.Config, gate *server.Gate, o
 					case p == nil:
 						return "", ""
 					case here:
-						return "The database on this computer doesn’t answer. Restart the server.", p.Detail
+						return lostHere, p.Detail
 					}
 					return p.Message, p.Detail
 				}

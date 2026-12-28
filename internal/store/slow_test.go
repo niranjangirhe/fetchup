@@ -138,7 +138,7 @@ func newRemote(t *testing.T) *remote {
 	t.Cleanup(func() { r.db.Close() })
 	svc := core.New(r.db)
 	if os.Getenv("TODO_MEASURE_COPY") != "" {
-		c, err := replica.Open(ctx, address, u.String(), r.db, slog.New(slog.DiscardHandler))
+		c, err := replica.Open(ctx, address, u.String(), replica.NewDatabase(r.db, u.String()), slog.New(slog.DiscardHandler))
 		if err != nil {
 			t.Fatal(err)
 		}

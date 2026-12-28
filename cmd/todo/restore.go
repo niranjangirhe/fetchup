@@ -47,6 +47,9 @@ func restoreCmd(ctx context.Context, home string, args []string) error {
 		if address, err = onlineAddress(cfg, *stdin); err != nil {
 			return fail(false, err, "")
 		}
+		if config.IsWebServer(address) {
+			return errors.New("a backup can't be put on a web server directly; give the address of its database with --stdin")
+		}
 	} else if address, done, err = localpg.Connect(ctx, home, localpg.Options{Logger: slog.New(slog.DiscardHandler)}); err != nil {
 		if errors.Is(err, localpg.ErrNoDatabase) {
 			return errors.New("there is no list on this computer yet; open the app once, then try again")

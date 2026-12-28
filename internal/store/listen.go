@@ -220,7 +220,16 @@ func (db *DB) waitForNotice(ctx context.Context, conn *pgx.Conn) (string, error)
 // Identity names the database at address, without the password: the same
 // for Neon's direct and pooled address. The user counts too, as all of
 // Supabase's projects share their pooler's host and database name.
+//
+// Of a list on a web server (internal/weblist) it names the server.
 func Identity(address string) (string, error) {
+	if strings.HasPrefix(address, "https://") || strings.HasPrefix(address, "http://") {
+		u, err := url.Parse(address)
+		if err != nil || u.Host == "" {
+			return "", errors.New("the address of the web server isn't valid") // the error itself quotes the key
+		}
+		return u.Scheme + "://" + strings.ToLower(u.Host), nil
+	}
 	c, err := ParseAddress(directAddress(address))
 	if err != nil {
 		return "", err

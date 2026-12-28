@@ -212,23 +212,3 @@ struct DatabaseProblem: LocalizedError, Decodable, Sendable {
     var isUnsent: Bool { code == "unsent" }
     var errorDescription: String? { message }
 }
-
-struct AgentStatus: Decodable, Sendable, Identifiable {
-    let agent: String
-    let name: String
-    let installed: Bool
-    let configured: Bool
-    let configPath: String
-    let problem: String?
-    /// Set up, but without the guide for agents (from before 0.6).
-    let needsGuide: Bool?
-    var id: String { agent }
-
-    /// What Set Up would do something for.
-    var wantsSetup: Bool { (installed && !configured) || needsGuide == true }
-
-    /// Its box during setup: ticked if installed, unless the person unticked it.
-    func isTicked(leavingOut leftOut: Set<String>) -> Bool {
-        configured || (installed && !leftOut.contains(agent))
-    }
-}

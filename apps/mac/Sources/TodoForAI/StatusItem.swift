@@ -124,7 +124,7 @@ enum StatusMenu {
             })
         }
         if agents.items.isEmpty { agents.addItem(text("Checking…")) }
-        menu.addItem(submenu("Agents", agents))
+        menu.addItem(submenu("AI Apps", agents))
 
         // Switching asks first and may need an address, so it is done in Settings.
         let places = NSMenu()
@@ -146,7 +146,7 @@ enum StatusMenu {
             menu.addItem(Item("Settings…", key: ",") { Windows.shared.showSettings() })
             menu.addItem(Item("Quit Fetchup", key: "q") { NSApp.terminate(nil) })
         } else {
-            menu.addItem(Item("Server Settings…") { Windows.shared.showSettings(tab: .general) })
+            menu.addItem(Item("Server Settings…") { Windows.shared.showSettings(tab: .advanced) })
         }
         return menu
     }

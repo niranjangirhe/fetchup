@@ -64,7 +64,7 @@ struct Sidebar: View {
     /// Whether agents can use the list; the details are in Settings.
     private var agents: some View {
         Button {
-            Windows.shared.showSettings(tab: state.problem == nil ? .agents : .general)
+            Windows.shared.showSettings(tab: state.problem == nil ? .agents : .list)
         } label: {
             HStack(spacing: 8) {
                 Circle().fill(state.problem == nil ? Color(red: 0.18, green: 0.62, blue: 0.39) : Theme.needs)

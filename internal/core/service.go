@@ -17,7 +17,7 @@ import (
 
 // Service is the entry point for every operation.
 type Service struct {
-	db   *store.DB // where the list is
+	db   *store.DB // where the list is; nil if that is a web server
 	copy Copy      // a copy of it on this computer; may be nil
 
 	now func() time.Time
@@ -66,6 +66,13 @@ func NewWithCopy(online *store.DB, c Copy) *Service {
 	c.Use(func() { s.publish(s.event(EventListChanged, "", Author{})) }, s.send)
 	return s
 }
+
+// NewWithOnlyCopy is NewWithCopy for a list that can only be reached through
+// its copy, as it is on a web server. The copy must be complete.
+func NewWithOnlyCopy(c Copy) *Service { return NewWithCopy(nil, c) }
+
+// Database is where the list is.
+func (s *Service) Database() *store.DB { return s.db }
 
 // reader is where to read the list.
 func (s *Service) reader() querier {

@@ -42,19 +42,19 @@ There is no ready-made download for this yet, so you build it yourself. You need
 
 ## Connect your agents
 
-Connect all the agents you have installed, out of Claude Code, Codex, Antigravity and Antigravity IDE:
+Connect all the agents you have installed, out of Claude Code, Claude Chat (in the Claude desktop app), Codex, Antigravity and Antigravity IDE:
 
 ```sh
 todo setup all
 ```
 
-Or only one of them. The names are `claude-code`, `codex`, `antigravity` and `antigravity-ide`:
+Or only one of them. The names are `claude-code`, `claude-desktop` (Claude Chat), `codex`, `antigravity` and `antigravity-ide`:
 
 ```sh
 todo setup claude-code
 ```
 
-Restart the agent afterwards. To see which ones are connected:
+Quit the agent and open it again afterwards. Closing its window may not be enough. To see which ones are connected:
 
 ```sh
 todo setup --status
