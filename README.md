@@ -45,7 +45,7 @@ The app updates itself.
 
 On a Mac or Linux you can build Fetchup from source and use your list in the browser.
 
-**[Guide: Fetchup without the app](docs/WITHOUT-THE-APP.md)** · [Connect your agents](docs/WITHOUT-THE-APP.md#connect-your-agents) · [Use your own Postgres](docs/WITHOUT-THE-APP.md#use-an-online-postgres-database)
+**[Guide: Fetchup without the app](docs/WITHOUT-THE-APP.md)** · [Connect your agents](docs/WITHOUT-THE-APP.md#connect-your-agents) · [Use an online list](docs/WITHOUT-THE-APP.md#use-an-online-list)
 
 ---
 

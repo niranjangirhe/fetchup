@@ -137,7 +137,7 @@ Do this to use another database, or when its password has changed:
 2. Replace the value of `FETCHUP_DATABASE_URL` with the new address.
 3. Choose **Save and deploy**.
 
-If the app on your computers uses the database directly, change the address there too, in **Settings › Your List**. [Without the app](WITHOUT-THE-APP.md#use-an-online-postgres-database), use `todo config set database online --stdin`.
+If the app on your computers uses the database directly, change the address there too, in **Settings › Your List**. [Without the app](WITHOUT-THE-APP.md#use-an-online-list), use `todo config set database online --stdin`.
 
 Another database is another list. To-dos don't move along by themselves; `todo copy` copies them.
 

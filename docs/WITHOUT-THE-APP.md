@@ -4,7 +4,7 @@ On a Mac or Linux you can run Fetchup without the desktop app and use the list i
 
 - [Install](#install)
 - [Connect your agents](#connect-your-agents)
-- [Use an online Postgres database](#use-an-online-postgres-database)
+- [Use an online list](#use-an-online-list)
 - [Start, stop and update](#start-stop-and-update)
 - [Remove it](#remove-it)
 
@@ -74,11 +74,14 @@ todo mcp --agent my-agent
 
 Agents that don't run on your computer, such as Claude on the web, can't reach this list. For those, [host the web version](HOSTING.md).
 
-## Use an online Postgres database
+## Use an online list
 
-At first your list is in a private Postgres database on your computer, and there is nothing to set up. To use one list on several computers, keep it in an online Postgres that you own, such as [Neon](https://neon.com) or Supabase.
+At first your list is in a private Postgres database on your computer, and there is nothing to set up. To use one list on several computers, put it online. It can be in either of these places:
 
-Your provider shows the address. It looks like `postgresql://user:password@host/name` and holds your password, so don't share it.
+- **An online Postgres database** that you own, such as [Neon](https://neon.com) or Supabase. Your provider shows the address. It looks like `postgresql://user:password@host/name`.
+- **Your own [web version](HOSTING.md) of Fetchup**, if you host one. Write its address and access key like this: `{"address": "https://<your-service>.onrender.com", "password": "<access key>"}`.
+
+Both hold a password or key, so don't share them. Your computer keeps a copy of the list either way, so it also works without a connection.
 
 1. Test the address. This changes nothing:
 
@@ -114,7 +117,7 @@ Your provider shows the address. It looks like `postgresql://user:password@host/
 todo config set database local
 ```
 
-**Check** which database is in use, and whether it works:
+**Check** which list is in use, and whether it works:
 
 ```sh
 todo status
