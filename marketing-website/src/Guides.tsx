@@ -32,7 +32,7 @@ const CONTENT: Record<string, Section[]> = {
   'without-the-app': withoutTheApp,
 }
 
-/** A guide as a card: its drawing, what it is about and how long it takes. */
+/** A guide as a card: its drawing, title, subtitle and how long it takes. */
 export function GuideCard({
   guide,
   delay = 0,
@@ -48,14 +48,13 @@ export function GuideCard({
   const Cover = COVERS[guide.slug]
   return (
     <Reveal as="article" className={`guide-card ${wide ? 'guide-card-wide' : ''}`} delay={delay}>
-      <Link to={guidePath(guide.slug)} aria-label={`Read the guide: ${guide.title}`}>
+      <Link to={guidePath(guide.slug)} aria-label={`Read the guide: ${guide.title}. ${guide.subtitle}`}>
         <div className="guide-cover">
           <Cover />
         </div>
         <div className="guide-words">
-          <p className="pen">{guide.kicker}</p>
           <Heading>{guide.title}</Heading>
-          <p className="guide-about">{guide.description}</p>
+          <p className="guide-subtitle">{guide.subtitle}</p>
           <p className="guide-time">
             {guide.minutes} minute read <span aria-hidden="true">→</span>
           </p>
@@ -70,11 +69,9 @@ export function GuidesIndex() {
   return (
     <main id="main" className="guides-page">
       <section className="wrap page-head" aria-labelledby="guides-title">
-        <p className="pen">short reads, one thing each</p>
         <h1 id="guides-title">guides</h1>
         <p className="lead">
-          How to start, how to write to-dos an agent can finish, and how to get the most out of
-          your list. Read them in order, or pick the one you need.
+          Short reads, one thing each. Read them in order, or pick the one you need.
         </p>
       </section>
 
@@ -108,11 +105,10 @@ export function GuidePage({ guide }: { guide: GuideMeta }) {
             <Link to="guides/" className="back">
               <span aria-hidden="true">←</span> all guides
             </Link>
-            <p className="pen">
-              {guide.kicker} · {guide.minutes} minute read
-            </p>
             <h1>{guide.title}</h1>
+            <p className="guide-subtitle">{guide.subtitle}</p>
             <p className="lead">{guide.description}</p>
+            <p className="fine">{guide.minutes} minute read</p>
           </div>
           <div className="guide-cover reveal in">
             <Cover />

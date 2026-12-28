@@ -10,12 +10,12 @@ export const HOME_DESCRIPTION =
 
 export type GuideMeta = {
   slug: string
-  /** Shown as the page heading, in the site's lower-case voice. */
+  /** The main title, in the site's lower-case voice. Short: it also stands alone in the footer. */
   title: string
+  /** Shown under the title, smaller: what the guide helps you do. */
+  subtitle: string
   /** One sentence: what the reader can do after reading. */
   description: string
-  /** A hand-written label above the title. */
-  kicker: string
   minutes: number
   /** For the browser tab, search results and shared links: words people search for. */
   searchTitle: string
@@ -26,10 +26,10 @@ export type GuideMeta = {
 export const GUIDES: GuideMeta[] = [
   {
     slug: 'first-to-do',
-    title: 'your first to-do in five minutes',
+    title: 'start here',
+    subtitle: 'your first to-do in five minutes',
     description:
       'Install the app, save a plan from a chat, and start it in another agent. Everything you need to begin.',
-    kicker: 'start here',
     minutes: 5,
     searchTitle: 'Set up a to-do list for Claude Code and Codex',
     searchDescription:
@@ -37,10 +37,10 @@ export const GUIDES: GuideMeta[] = [
   },
   {
     slug: 'good-to-dos',
-    title: 'write to-dos an agent can finish',
+    title: 'the best way to use it',
+    subtitle: 'write to-dos an agent can finish',
     description:
       'What to save, when to save it and how to check it, so the next agent can start without asking you anything.',
-    kicker: 'the best way to use it',
     minutes: 6,
     searchTitle: 'How to write tasks an AI agent can finish',
     searchDescription:
@@ -48,10 +48,10 @@ export const GUIDES: GuideMeta[] = [
   },
   {
     slug: 'handoffs',
-    title: 'switch agents without starting over',
+    title: 'when a chat runs out',
+    subtitle: 'switch agents without starting over',
     description:
       'Out of usage, or the chat got too long? Hand the work to another agent, or to a fresh chat, and carry on.',
-    kicker: 'when a chat runs out',
     minutes: 5,
     searchTitle: 'Hand off work from one AI agent to another',
     searchDescription:
@@ -59,10 +59,10 @@ export const GUIDES: GuideMeta[] = [
   },
   {
     slug: 'get-more',
-    title: 'get the most out of your list',
+    title: 'get more out of your list',
+    subtitle: 'nine small habits, once you know the basics',
     description:
       'Nine small habits: let agents report back, ask what is waiting, use the shortcuts, and keep a record of why.',
-    kicker: 'once you know the basics',
     minutes: 7,
     searchTitle: "9 ways to get more from your AI agents' to-do list",
     searchDescription:
@@ -71,9 +71,9 @@ export const GUIDES: GuideMeta[] = [
   {
     slug: 'online-list',
     title: 'one list on all your computers',
+    subtitle: 'the same to-dos on your Mac and your Windows PC',
     description:
       'Keep your list in an online database you own, so your Mac and your Windows PC show the same to-dos.',
-    kicker: 'for more than one computer',
     minutes: 4,
     searchTitle: 'Sync one to-do list between Mac and Windows',
     searchDescription:
@@ -81,10 +81,10 @@ export const GUIDES: GuideMeta[] = [
   },
   {
     slug: 'host-it-yourself',
-    title: 'open your list from anywhere',
+    title: 'host it yourself',
+    subtitle: 'open your list from anywhere, or use it as a connector',
     description:
       'Put the web version on Render for free, or on any other host. Then use your list on your phone and in Claude on the web.',
-    kicker: 'host it yourself',
     minutes: 7,
     searchTitle: 'Host your AI to-do list on Render or your own server',
     searchDescription:
@@ -93,9 +93,9 @@ export const GUIDES: GuideMeta[] = [
   {
     slug: 'without-the-app',
     title: 'use it without the app',
+    subtitle: 'for Linux and the terminal',
     description:
       'Build Fetchup from source on Linux or a Mac, use your list in the browser, and connect your agents and your own Postgres.',
-    kicker: 'for Linux and the terminal',
     minutes: 4,
     searchTitle: 'Run Fetchup on Linux or Mac without the app',
     searchDescription:

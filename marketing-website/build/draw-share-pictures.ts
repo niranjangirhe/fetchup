@@ -49,8 +49,8 @@ const css = [
   .share .words { display: flex; flex-direction: column; height: 502px; }
   .share .brand { display: flex; align-items: center; gap: 14px; font-size: 32px; font-weight: 650; letter-spacing: -0.02em; }
   .share .brand img { width: 52px; height: 52px; }
-  .share .words > .pen { margin: auto 0 14px; font-size: 27px; }
-  .share h1 { max-width: none; margin-bottom: auto; font-size: 64px; }
+  .share h1 { max-width: none; margin-top: auto; font-size: 68px; }
+  .share .subtitle { margin: 20px 0 auto; font-size: 34px; line-height: 1.3; color: var(--ink-70); text-wrap: balance; }
   .share .fine { font-size: 25px; line-height: 1.3; color: var(--ink-70); }
   .share .card { padding: 40px 36px; border-radius: 28px; background: var(--paper-2); box-shadow: 0 0 0 1.5px var(--ink-20); }
   .share-all { grid-template-columns: 1fr; gap: 0; align-content: center; justify-items: center; text-align: center; }
@@ -79,8 +79,8 @@ const pictures: Record<string, string> = {
       .join('')}</div></div>`,
 }
 for (const guide of GUIDES) {
-  pictures[guide.slug] = `<div class="share"><div class="words">${brand}<p class="pen">${guide.kicker}</p>
-    <h1>${guide.title}</h1><p class="fine">A ${guide.minutes} minute guide · fetchup.dev</p></div>
+  pictures[guide.slug] = `<div class="share"><div class="words">${brand}<h1>${guide.title}</h1>
+    <p class="subtitle">${guide.subtitle}</p><p class="fine">A ${guide.minutes} minute guide · fetchup.dev</p></div>
     <div class="card">${drawing(guide.slug)}</div></div>`
 }
 

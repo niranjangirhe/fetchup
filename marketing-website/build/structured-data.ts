@@ -87,7 +87,7 @@ export function guideData(guide: GuideMeta, dates: Dates, image: string) {
     {
       '@type': 'TechArticle',
       headline: guide.searchTitle,
-      alternativeHeadline: guide.title,
+      alternativeHeadline: `${guide.title}: ${guide.subtitle}`,
       description: guide.searchDescription,
       url,
       mainEntityOfPage: url,

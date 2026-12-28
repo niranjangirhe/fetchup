@@ -35,7 +35,7 @@ To add a guide: add it to `GUIDES` in `src/routes.ts`, write its sections in `sr
 
 ### Share pictures
 
-Each guide has its own picture for shared links, made from its title and its drawing. After changing either, or adding a guide, run `npm run share-pictures` and commit the PNGs. It needs Chrome or Edge. A new guide also needs a description of its picture in `build/share.ts`, and the build stops if the picture or the description is missing.
+Each guide has its own picture for shared links, made from its title, subtitle and drawing. After changing either, or adding a guide, run `npm run share-pictures` and commit the PNGs. It needs Chrome or Edge. A new guide also needs a description of its picture in `build/share.ts`, and the build stops if the picture or the description is missing.
 
 ### Built pages
 
