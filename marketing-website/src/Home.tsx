@@ -94,8 +94,8 @@ export function Home() {
           <Reveal delay={90}>
             <h2>any agent</h2>
             <p>
-              One-click setup for Claude Code, Codex and Antigravity. Other agents can connect
-              over MCP.
+              One-click setup for Claude's chat, Claude Code, Codex and Antigravity. Other agents can
+              connect over MCP.
             </p>
           </Reveal>
         </div>
@@ -206,13 +206,13 @@ export function Home() {
         <div>
           <h2 id="devices-title">one list on all your computers</h2>
           <p>
-            Save a to-do on your Mac and start it on your Windows PC. Connect an online Postgres
-            database you own, for example from Neon or Supabase, and every computer uses the same
-            list.
+            Save a to-do on your Mac and start it on your Windows PC. Put your list
+            in an online Postgres database you own, for example from Neon or Supabase, or on your
+            own Fetchup web server, and every computer uses the same list.
           </p>
           <p>
-            Paste the database address in Settings, test it, and bring your to-dos along. Changes
-            from your other computers show up by themselves.
+            Paste its address in Settings and bring your to-dos along. Changes from your other
+            computers show up by themselves.
           </p>
           <p>
             <Link className="more" to={guidePath('online-list')}>
@@ -221,11 +221,11 @@ export function Home() {
           </p>
         </div>
         <img
-          src={`${SHOT_BASE}mac-your-list.webp`}
+          src={`${SHOT_BASE}windows-your-list.webp`}
           width={940}
           height={480}
           loading="lazy"
-          alt="The Your List page in Settings, with a choice between keeping the list only on this Mac and using an online database."
+          alt="The Your list page in Settings. It says that the list is on this PC, with a button to use it on other devices too."
         />
       </Reveal>
 
@@ -240,10 +240,10 @@ export function Home() {
         <ol className="start-steps">
           <Reveal as="li">
             <ArtSetup />
-            <h3>Install it and click Set Up</h3>
+            <h3>Install it and click Continue</h3>
             <p>
-              The app connects Claude Code, Codex and Antigravity, and keeps your list on your
-              own computer.
+              The app connects Claude, Codex and Antigravity, and keeps your list on your own
+              computer.
             </p>
           </Reveal>
           <Reveal as="li" delay={120}>
@@ -288,8 +288,8 @@ export function Home() {
         <div>
           <Question q="Which agents does it work with?">
             <p>
-              Setup connects Claude Code, Codex, Antigravity and Antigravity IDE for you. Any
-              other agent that supports MCP, the common way to give agents tools, can be added by
+              Setup connects Claude Code, Claude's chat in the desktop app, Codex, Antigravity and
+              Antigravity IDE for you. Any other agent that supports MCP, the common way to give agents tools, can be added by
               hand with the command <code>todo mcp --agent &lt;name&gt;</code>.
             </p>
           </Question>
@@ -308,16 +308,17 @@ export function Home() {
           <Question q="How do I set up an online list?">
             <p>
               Create a Postgres database with a provider such as Neon or Supabase and copy its
-              address. In the app, open <strong>Settings › Your List</strong>, paste the address
-              and test the connection. The app then offers to copy your to-dos there. Do the same
+              address. In the app, open <strong>Settings › Your List</strong>, choose{' '}
+              <strong>Set Up…</strong> and paste the address. The app then offers to copy your
+              to-dos there. Do the same
               on each computer. Each one keeps a copy, so the list also works offline.{' '}
               <Link to={guidePath('online-list')}>Read the guide.</Link>
             </p>
           </Question>
           <Question q="Can my team share a list?">
             <p>
-              Not yet. An online list is meant for one person's devices: anyone with the database
-              address can read and change everything in it.
+              Not yet. An online list is meant for one person's devices: anyone with its
+              address and password can read and change everything in it.
             </p>
           </Question>
           <Question q="Why does Windows warn me about the installer?" id="windows-warning">
@@ -328,7 +329,7 @@ export function Home() {
           </Question>
           <Question q="How do I remove it?">
             <p>
-              Use <strong>Settings › General › Uninstall…</strong>. It also removes Fetchup
+              Use <strong>Settings › Advanced › Uninstall…</strong>. It also removes Fetchup
               from your agents. Your to-dos stay on your computer unless you choose to delete
               them.
             </p>

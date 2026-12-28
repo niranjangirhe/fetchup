@@ -1,3 +1,5 @@
+import { Link } from '../Link'
+import { guidePath } from '../routes'
 import { Check, Checks, Shot, Step, Steps, Tip, type Section } from './parts'
 
 export const sections: Section[] = [
@@ -7,13 +9,13 @@ export const sections: Section[] = [
     body: (
       <>
         <p>
-          Normally your list lives on one computer. To use it on a second one, you move it to an
-          online database that you own. Every computer then uses the same list, and a to-do you save
-          on your Mac is on your Windows PC a moment later.
+          Normally your list lives on one computer. To use it on a second one, you put it online,
+          in a place that you own. Every computer then uses the same list, and a to-do you save on
+          your Mac is on your Windows PC a moment later.
         </p>
         <p>
-          There is no Fetchup account and no Fetchup cloud. The database is yours, with
-          a provider you choose, and the apps talk to it directly.
+          There is no Fetchup account and no Fetchup cloud. The place is yours, with a provider you
+          choose, and the apps talk to it directly.
         </p>
       </>
     ),
@@ -23,14 +25,22 @@ export const sections: Section[] = [
     title: 'what you need',
     body: (
       <>
+        <p>Fetchup on each computer, and the address of one of these:</p>
         <Checks>
           <Check>
-            A Postgres database online. Neon and Supabase are two providers that work well. Any
-            Postgres you can reach over the internet works, including one you host yourself.
+            <strong>An online Postgres database.</strong> Neon and Supabase are two providers. Any
+            Postgres you can reach over the internet works, including one you host yourself. Your
+            provider shows the address, also called a connection string. It starts with{' '}
+            <code>postgresql://</code>.
           </Check>
-          <Check>Its address, also called a connection string. Your provider shows it.</Check>
-          <Check>Fetchup installed on each computer.</Check>
+          <Check>
+            <strong>Your own web version of Fetchup.</strong> If you{' '}
+            <Link to={guidePath('host-it-yourself')}>host one</Link>, you need its address, which
+            starts with <code>https://</code>, and your access key. You then have the list on your
+            phone too.
+          </Check>
         </Checks>
+        <p>Not sure which? Start with a database. You can add the web version to it later.</p>
         <Tip title="on Supabase">
           <p>
             Copy the <strong>Session pooler</strong> address. The direct address only works on
@@ -48,28 +58,34 @@ export const sections: Section[] = [
         <Steps>
           <Step title="Open Settings › Your List">
             <p>
-              Choose <strong>Online, for all your devices</strong>.
+              Choose <strong>Set Up…</strong> next to “Use it on other devices too”.
             </p>
           </Step>
           <Step title="Paste the address">
-            <p>Paste the whole address your provider gave you, password included.</p>
-          </Step>
-          <Step title="Press Test Connection">
-            <p>This changes nothing. It only checks that the database can be reached.</p>
-          </Step>
-          <Step title="Press Use This List…">
             <p>
-              The app asks whether to bring your to-dos along. Say yes, and everything on this
-              computer is copied to the online list.
+              For a database, paste the whole address, password included. For your web version, the
+              app also asks for the access key.
+            </p>
+          </Step>
+          <Step title="Press Connect">
+            <p>
+              The app checks the address first, and nothing changes yet. A free server that was
+              asleep needs about a minute to answer.
+            </p>
+          </Step>
+          <Step title="Bring your to-dos along">
+            <p>
+              The app asks whether to copy the to-dos on this computer to the online list. Then it
+              switches.
             </p>
           </Step>
         </Steps>
         <Shot
-          file="mac-your-list.webp"
+          file="windows-connect-list.webp"
           width={940}
-          height={480}
-          alt="The Your List page in Settings, with a choice between keeping the list only on this Mac and using an online database."
-          caption="Settings › Your List"
+          height={560}
+          alt="The question for the address of an online list, over the Your list page in Settings. It has an address that ends in onrender.com and an access key."
+          caption="Settings › Your list, here on Windows"
         />
       </>
     ),
@@ -80,7 +96,8 @@ export const sections: Section[] = [
     body: (
       <>
         <p>
-          Do the same four steps on each one, with the same address. If that computer already has
+          Do the same on each one, with the same address. On a new computer, choose{' '}
+          <strong>I already have a list online</strong> during setup. If that computer already has
           to-dos of its own, you can bring those along too. Only to-dos that aren't in the online
           list yet are copied, so nothing appears twice.
         </p>
@@ -117,7 +134,7 @@ export const sections: Section[] = [
             <dt>Switching never deletes anything</dt>
             <dd>
               The list on your computer stays where it is. To go back, choose{' '}
-              <strong>Only on this Mac</strong> or <strong>this PC</strong> in the same place.
+              <strong>Switch…</strong> in the same place.
             </dd>
           </div>
           <div>
@@ -131,19 +148,19 @@ export const sections: Section[] = [
             <dt>Changes show up by themselves</dt>
             <dd>
               While you use the list, changes from your other computers appear live. Some
-              databases go to sleep after a few quiet minutes. Then you see what changed when you
+              databases and servers go to sleep after some quiet minutes. Then you see what changed when you
               come back to the list.
             </dd>
           </div>
           <div>
             <dt>The connection is always encrypted</dt>
-            <dd>The address, with its password, is kept in a file only you can read.</dd>
+            <dd>The address, with its password or key, is kept in a file only you can read.</dd>
           </div>
           <div>
             <dt>It is for one person</dt>
             <dd>
-              Anyone who has the address can read and change the whole list. Use it for your own
-              computers, and don't share the address. Lists for teams are not there yet.
+              Anyone who has the address with its password or key can read and change the whole list.
+              Use it for your own computers, and don't share it. Lists for teams are not there yet.
             </dd>
           </div>
         </dl>

@@ -1,44 +1,36 @@
 import { Link } from '../Link'
 import { guidePath } from '../routes'
-import { Chat, Check, Checks, Prompt, Say, Shot, Step, Steps, Tip, type Section } from './parts'
+import { Chat, Prompt, Say, Shot, Step, Steps, Tip, type Section } from './parts'
 
 export const sections: Section[] = [
   {
     id: 'install',
-    title: 'install it and click set up',
+    title: 'install it and connect your AI apps',
     body: (
       <>
         <p>
           <Link to="#download">Download the app</Link> for your computer. On a Mac, drag it into
-          Applications. On Windows, run the installer. Open it and click <strong>Set Up</strong>.
+          Applications. On Windows, run the installer. Then open it.
         </p>
-        <p>Setup does four things for you, and shows a tick as each one finishes:</p>
-        <Checks>
-          <Check>It starts a small server on your computer. Your list lives there.</Check>
-          <Check>
-            It connects the agents you have: Claude Code, Codex, Antigravity and Antigravity IDE.
-          </Check>
-          <Check>
-            It installs the <code>todo</code> command for your terminal. Your Mac may ask for your
-            password once for this.
-          </Check>
-          <Check>It asks if it may notify you when an agent has a question.</Check>
-        </Checks>
         <p>
-          Then it asks where to keep your list. Choose <strong>Only on this Mac</strong> (or{' '}
-          <strong>this PC</strong>). There is nothing more to set up, it works offline, and you
-          can <Link to={guidePath('online-list')}>move it online later</Link>.
+          The first page shows the AI apps it found on your computer: Claude, with its chat and
+          Claude Code, Codex and Antigravity. They are ticked already. Click{' '}
+          <strong>Continue</strong> to connect them.
+        </p>
+        <p>
+          Your list is kept on your computer. There is no account to make, and it works offline.
+          You can <Link to={guidePath('online-list')}>put it online later</Link>.
         </p>
         <Tip title="one thing to do">
           <p>
-            If an agent was open while you did this, close it and open it again. Agents look for
-            new connections when they start.
+            If an AI app was open while you did this, quit it and open it again. AI apps look for
+            new connections when they start, and closing the window may not be enough.
           </p>
         </Tip>
         <p>
-          Your list is still empty, so the app gives you something to try. Press{' '}
-          <strong>Copy Prompt</strong>, paste it into a new chat with your agent, and watch your
-          first to-do appear by itself.
+          Your list is still empty, so the second page gives you something to try. Press{' '}
+          <strong>Copy</strong>, paste the text into a new chat, and watch your first to-do
+          appear by itself.
         </p>
         <Prompt>
           Add a to-do to my Fetchup list: plan a weekend trip. Include a short summary and

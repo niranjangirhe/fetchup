@@ -136,6 +136,35 @@ export const sections: Section[] = [
     ),
   },
   {
+    id: 'app',
+    title: 'use it in the app',
+    body: (
+      <>
+        <p>
+          The Fetchup app on a Mac or PC can use this list too. You need Fetchup 0.7 or later.
+        </p>
+        <Steps>
+          <Step title="Open Settings › Your List">
+            <p>
+              Choose <strong>Set Up…</strong>. On a new computer, choose{' '}
+              <strong>I already have a list online</strong> during setup.
+            </p>
+          </Step>
+          <Step title="Enter the address and your access key">
+            <p>
+              The address is the one you open in the browser. Then press <strong>Connect</strong>.
+            </p>
+          </Step>
+        </Steps>
+        <p>
+          The app keeps a copy of the list on your computer. It is fast, works offline, and sends
+          your changes in the background. If your app uses the same database already, you can leave
+          it as it is: both ways show the same list.
+        </p>
+      </>
+    ),
+  },
+  {
     id: 'agents',
     title: 'connect your agents',
     body: (
@@ -205,14 +234,15 @@ export const sections: Section[] = [
           <dd>
             To lock everyone out, replace <code>FETCHUP_KEY</code> on the{' '}
             <strong>Environment</strong> page with random text of at least 32 characters and choose{' '}
-            <strong>Save and deploy</strong>. Your browsers and agents then need the new key.
+            <strong>Save and deploy</strong>. Your browsers, agents and
+            apps then need the new key.
           </dd>
         </div>
         <div>
           <dt>Changing the database</dt>
           <dd>
             Replace <code>FETCHUP_DATABASE_URL</code> on the same page, also after changing the
-            database's password. If your apps use that database, change it there too, in{' '}
+            database's password. If your apps use the database directly, change it there too, in{' '}
             <strong>Settings › Your List</strong>.
           </dd>
         </div>

@@ -73,7 +73,7 @@ export const sections: Section[] = [
     body: (
       <>
         <p>
-          This connects the ones you have installed, out of Claude Code, Codex, Antigravity and
+          This connects the ones you have installed, out of Claude Code, Claude Chat, Codex, Antigravity and
           Antigravity IDE:
         </p>
         <Command>todo setup all</Command>
