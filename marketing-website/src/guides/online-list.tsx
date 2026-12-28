@@ -1,6 +1,6 @@
 import { Link } from '../Link'
 import { guidePath } from '../routes'
-import { Check, Checks, Shot, Step, Steps, Tip, type Section } from './parts'
+import { Check, Checks, NewDatabase, Shot, Step, Steps, Tip, type Section } from './parts'
 
 export const sections: Section[] = [
   {
@@ -66,6 +66,7 @@ export const sections: Section[] = [
               For a database, paste the whole address, password included. For your web version, the
               app also asks for the access key.
             </p>
+            <NewDatabase />
           </Step>
           <Step title="Press Connect">
             <p>

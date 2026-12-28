@@ -2039,6 +2039,15 @@ main {
   color: var(--ink-70);
 }
 
+.new-database {
+  margin-top: 10px;
+}
+
+.new-database .btn {
+  margin-top: 12px;
+  color: var(--ink);
+}
+
 .prose .code {
   overflow-x: auto;
   padding: 16px 20px;

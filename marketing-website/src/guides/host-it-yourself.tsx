@@ -1,6 +1,6 @@
 import { Link } from '../Link'
 import { guidePath } from '../routes'
-import { Check, Checks, Command, Step, Steps, Tip, type Section } from './parts'
+import { Check, Checks, Command, NewDatabase, Step, Steps, Tip, type Section } from './parts'
 
 const REPO = 'https://github.com/niranjangirhe/fetchup'
 const DEPLOY = `https://render.com/deploy?repo=${REPO}`
@@ -104,7 +104,10 @@ export const sections: Section[] = [
                 <dt>
                   The value of <code>FETCHUP_DATABASE_URL</code>
                 </dt>
-                <dd>Paste the address of your database.</dd>
+                <dd>
+                  <p>Paste the address of your database.</p>
+                  <NewDatabase />
+                </dd>
               </div>
             </dl>
           </Step>

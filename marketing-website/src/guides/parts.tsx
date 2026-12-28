@@ -70,6 +70,30 @@ export function Command({ children }: { children: string }) {
   )
 }
 
+/**
+ * For a reader who is asked for a database's address and has none. It opens in a new tab,
+ * so the guide stays open. Not neon.new: databases made there are deleted after 72 hours.
+ */
+export function NewDatabase() {
+  return (
+    <div className="new-database">
+      <p>
+        Don't have one? Create a free project on Neon, click <strong>Connect</strong> in it, show
+        the password and copy the address.
+      </p>
+      <a
+        className="btn btn-quiet btn-small"
+        href="https://neon.com/signup"
+        target="_blank"
+        rel="noopener"
+        aria-label="Create a free database on Neon, opens in a new tab"
+      >
+        Create a free database <span aria-hidden="true">↗</span>
+      </a>
+    </div>
+  )
+}
+
 /** A short aside in the pen voice. */
 export function Tip({ title = 'tip', children }: { title?: string; children: ReactNode }) {
   return (
