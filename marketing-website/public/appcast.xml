@@ -5,13 +5,13 @@
     <title>Fetchup</title>
     <link>https://github.com/niranjangirhe/fetchup</link>
     <item>
-      <title>Fetchup 0.6.1</title>
-      <pubDate>Sat, 26 Dec 2026 21:33:03 +0000</pubDate>
-      <sparkle:version>151</sparkle:version>
-      <sparkle:shortVersionString>0.6.1</sparkle:shortVersionString>
+      <title>Fetchup 0.7.0</title>
+      <pubDate>Mon, 28 Dec 2026 08:55:01 +0000</pubDate>
+      <sparkle:version>174</sparkle:version>
+      <sparkle:shortVersionString>0.7.0</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-      <sparkle:releaseNotesLink>https://github.com/niranjangirhe/fetchup/releases/tag/v0.6.1</sparkle:releaseNotesLink>
-      <enclosure url="https://github.com/niranjangirhe/fetchup/releases/download/v0.6.1/Fetchup-0.6.1-mac.zip" type="application/octet-stream" sparkle:edSignature="q6ElCnjOs+/jnFPCtkgQFY+nTossElStSrG0ML6L+fzFlr6glXokzfjs/PLpdyzCMtdJ35jvFXjXh8rLTxcWCw==" length="66101010"/>
+      <sparkle:releaseNotesLink>https://github.com/niranjangirhe/fetchup/releases/tag/v0.7.0</sparkle:releaseNotesLink>
+      <enclosure url="https://github.com/niranjangirhe/fetchup/releases/download/v0.7.0/Fetchup-0.7.0-mac.zip" type="application/octet-stream" sparkle:edSignature="tuJirw1Zjjf8U8NnWAOKo96XV8KzLsEJ3mnAd5KzxHa0VfBguW1WxbJWIpnkBGXi6RdNKFUEL4qXJhOlXmgGAQ==" length="68296843"/>
     </item>
   </channel>
 </rss>
