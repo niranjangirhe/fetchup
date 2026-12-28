@@ -445,7 +445,24 @@ func uninstallCmd(ctx context.Context, home string, args []string) error {
 	deleteData := flags.Bool("delete-data", false, "also delete all items, settings and logs")
 	yes := flags.Bool("yes", false, "with --delete-data: don't ask to confirm")
 	discard := flags.Bool("discard-unsent", false, "with --delete-data: also delete changes that aren't online yet")
+	check := flags.Bool("check", false, "only say which agents have to be closed first; prints nothing if none")
+	inUse := flags.Bool("even-if-in-use", false, "remove what can be removed while agents still use it")
 	flags.Parse(args)
+
+	// Before anything is removed. If this can't be found out, uninstalling
+	// goes on and reports the files it couldn't delete.
+	if *check || (!*inUse && config.HomeOverride() == "") {
+		names, err := agentsInUse()
+		if *check {
+			if err == nil && len(names) > 0 {
+				fmt.Println(inUseMessage(names))
+			}
+			return err
+		}
+		if len(names) > 0 {
+			return errors.New(inUseMessage(names) + " Nothing was removed.")
+		}
+	}
 
 	online := "" // read now: the data folder may be gone at the end
 	if _, err := os.Stat(config.Path(home)); err == nil {

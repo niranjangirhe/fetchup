@@ -411,6 +411,18 @@ public sealed class AppState : IListWork
         finally { SetBusy(false); }
     }
 
+    /// <summary>Which agents have to be closed before uninstalling, as a
+    /// message for the user, or null. Windows can't delete the todo command
+    /// while an agent runs it.</summary>
+    public async Task<string?> AgentsToClose()
+    {
+        SetBusy(true);
+        try { return (await TodoCli.Run("uninstall", "--check")).Trim() is { Length: > 0 } text ? text : null; }
+        // Not known: `todo uninstall` checks again, and reports what is left.
+        catch (Exception) { return null; }
+        finally { SetBusy(false); }
+    }
+
     /// <summary>
     /// Settings → Uninstall. `todo uninstall` stops the server and its
     /// database, removes the scheduled task, agent entries and the todo
@@ -436,7 +448,9 @@ public sealed class AppState : IListWork
             problems.AddRange(e.Message.Split('\n').Select(l => l.Trim())
                 .Where(l => l.Length > 0 && !l.StartsWith("finished with problems")));
         }
-        try { StartupEntry.Remove(); } catch (Exception e) { problems.Add("Startup entry: " + e.Message); }
+        // The app stays if there are problems, and so does its entry.
+        if (problems.Count == 0)
+            try { StartupEntry.Remove(); } catch (Exception e) { problems.Add("Startup entry: " + e.Message); }
         SetBusy(false);
         if (problems.Count > 0)
         {

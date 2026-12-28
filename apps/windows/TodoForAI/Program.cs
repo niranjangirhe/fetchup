@@ -33,14 +33,15 @@ public static class Program
 
     /// <summary>`todo uninstall`: stops the server and its database, removes
     /// the scheduled task, agent entries and the todo command. Blocking, for
-    /// the uninstall hook, which has no UI thread to await on.</summary>
+    /// the uninstall hook, which has no UI thread to await on. Windows removes
+    /// the app whatever this says, so open agents don't stop it.</summary>
     static void RunTodoUninstall()
     {
         var todo = Path.Combine(AppContext.BaseDirectory, "todo.exe");
         if (!File.Exists(todo)) return;
         try
         {
-            using var p = Process.Start(new ProcessStartInfo(todo, "uninstall")
+            using var p = Process.Start(new ProcessStartInfo(todo, "uninstall --even-if-in-use")
             {
                 CreateNoWindow = true,
                 UseShellExecute = false,

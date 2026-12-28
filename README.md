@@ -195,7 +195,7 @@ The [installer](#install) works for your user only (no admin password) and puts 
 
 The app updates itself from GitHub releases. Your items are kept in `%LOCALAPPDATA%\fetchup`.
 
-To uninstall, use **Settings › General › Uninstall…** (tick the box to delete your items too), or remove "Fetchup" in Windows Settings › Apps, which keeps your items. Both stop the server and its database, remove the startup task, the `todo` command and the Fetchup entry in each agent.
+To uninstall, first close the agents that use Fetchup: Windows can't delete a program they still have open. Then use **Settings › General › Uninstall…** (tick the box to delete your items too), or remove "Fetchup" in Windows Settings › Apps, which keeps your items. Both stop the server and its database, remove the startup task, the `todo` command and the Fetchup entry in each agent.
 
 ## Repository layout
 

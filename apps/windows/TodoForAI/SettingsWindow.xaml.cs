@@ -130,6 +130,8 @@ public partial class SettingsWindow : Window
 
     async void Uninstall_Click(object sender, RoutedEventArgs e)
     {
+        while (await state.AgentsToClose() is { } inUse)
+            if (!AppDialog.Ask(this, "Close your agents first", inUse, "Try again")) return;
         var deleteData = DeleteDataBox.IsChecked == true;
         var text = deleteData
             ? "This removes Fetchup and deletes the list on this PC, settings and logs. It can’t be undone."
