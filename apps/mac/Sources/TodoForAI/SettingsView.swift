@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import TodoCore
 
 enum SettingsTab: Hashable {
     case general, agents, list, advanced
