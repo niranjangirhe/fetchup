@@ -364,7 +364,8 @@ export function Home() {
 }
 
 /**
- * One button for the visitor's computer. Phones and Linux get both. The page
+ * One button for the visitor's computer. Phones and Linux get both. Everyone gets
+ * the way to use Fetchup without the app, as a connector. The page
  * holds every version, because it is built before anyone visits: index.html
  * notes the computer in data-platform, and the stylesheet hides the rest.
  */
@@ -374,6 +375,9 @@ function HeroDownload() {
       <div className="cta-buttons">
         <DownloadButton os="mac" className="not-on-windows" />
         <DownloadButton os="windows" className="not-on-mac" />
+        <Link className="btn btn-quiet" to={guidePath('host-it-yourself')}>
+          Use it as a connector
+        </Link>
         <a className="btn btn-quiet not-on-other" href={REPO_URL}>
           View on GitHub
         </a>
