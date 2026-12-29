@@ -50,10 +50,10 @@ Choose the region nearest to your database. A service can't move to another regi
 | Region | Blueprint Path |
 |---|---|
 | Singapore | `render.yaml` |
-| Frankfurt, Germany | `render/frankfurt.yaml` |
-| Virginia, US East | `render/virginia.yaml` |
-| Ohio, US East | `render/ohio.yaml` |
-| Oregon, US West | `render/oregon.yaml` |
+| Frankfurt, Germany | `infra/frankfurt/render.yaml` |
+| Virginia, US East | `infra/virginia/render.yaml` |
+| Ohio, US East | `infra/ohio/render.yaml` |
+| Oregon, US West | `infra/oregon/render.yaml` |
 
 ### From a terminal
 
@@ -75,7 +75,7 @@ Make a plan:
 render blueprints create --repo https://github.com/niranjangirhe/fetchup --auto-sync=false
 ```
 
-For a region other than Singapore, add its file, for example `--path render/frankfurt.yaml`.
+For a region other than Singapore, add its file, for example `--path infra/frankfurt/render.yaml`.
 
 This doesn't start anything yet. It names a file on your computer with an empty `value` for `FETCHUP_DATABASE_URL`, and the ID of the plan, `exs-…`. Put the address between the quotes, save the file, and deploy:
 

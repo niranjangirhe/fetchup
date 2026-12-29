@@ -1,10 +1,10 @@
-# ../render.yaml, but in Oregon. Change them together: a test compares them.
+# ../../render.yaml, but in Virginia. Change them together: a test compares them.
 services:
   - type: web
-    name: fetchup-web-oregon
+    name: fetchup-web-virginia
     runtime: docker
     plan: free
-    region: oregon # near the database; can't be changed later
+    region: virginia # near the database; can't be changed later
     healthCheckPath: /health # doesn't touch the database, so that can sleep
     # Deploy by hand: a push must not put a version online that is newer than
     # the apps that share its database.

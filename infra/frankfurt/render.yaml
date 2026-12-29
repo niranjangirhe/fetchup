@@ -1,10 +1,10 @@
-# ../render.yaml, but in Ohio. Change them together: a test compares them.
+# ../../render.yaml, but in Frankfurt. Change them together: a test compares them.
 services:
   - type: web
-    name: fetchup-web-ohio
+    name: fetchup-web-frankfurt
     runtime: docker
     plan: free
-    region: ohio # near the database; can't be changed later
+    region: frankfurt # near the database; can't be changed later
     healthCheckPath: /health # doesn't touch the database, so that can sleep
     # Deploy by hand: a push must not put a version online that is newer than
     # the apps that share its database.

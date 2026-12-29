@@ -1,5 +1,5 @@
 # Runs the web version on Render's free plan. See docs/HOSTING.md.
-# This one is in Singapore. The other regions are in render/: change them together.
+# This one is in Singapore. The other regions are in infra/: change them together.
 services:
   - type: web
     name: fetchup-web

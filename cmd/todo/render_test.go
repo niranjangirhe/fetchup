@@ -8,7 +8,7 @@ import (
 )
 
 // Render has one Blueprint per region: render.yaml for Singapore, and
-// render/<region>.yaml. Only the region and the service's name may differ.
+// infra/<region>/render.yaml. Only the region and the service's name may differ.
 func TestRenderRegions(t *testing.T) {
 	read := func(path string) string {
 		b, err := os.ReadFile(filepath.Join("..", "..", path))
@@ -27,8 +27,8 @@ func TestRenderRegions(t *testing.T) {
 	for _, region := range []string{"frankfurt", "ohio", "oregon", "virginia"} {
 		want := strings.Replace(main, "name: fetchup-web\n", "name: fetchup-web-"+region+"\n", 1)
 		want = strings.Replace(want, "region: singapore ", "region: "+region+" ", 1)
-		if got := read("render/" + region + ".yaml"); got != want {
-			t.Errorf("render/%s.yaml differs from render.yaml:\n%s\nwant:\n%s", region, got, want)
+		if got := read("infra/" + region + "/render.yaml"); got != want {
+			t.Errorf("infra/%s/render.yaml differs from render.yaml:\n%s\nwant:\n%s", region, got, want)
 		}
 	}
 }

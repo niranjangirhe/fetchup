@@ -4,10 +4,10 @@ import { Command, NewDatabase, Step, Steps } from './parts'
 /** Render's regions. Each has its own Blueprint in the repository, compared by a Go test (cmd/todo). */
 const REGIONS = [
   { id: 'singapore', name: 'Singapore', neon: 'ap-southeast-1', file: 'render.yaml', service: 'fetchup-web' },
-  { id: 'frankfurt', name: 'Frankfurt, Germany', neon: 'eu-central-1', file: 'render/frankfurt.yaml', service: 'fetchup-web-frankfurt' },
-  { id: 'virginia', name: 'Virginia, US East', neon: 'us-east-1', file: 'render/virginia.yaml', service: 'fetchup-web-virginia' },
-  { id: 'ohio', name: 'Ohio, US East', neon: 'us-east-2', file: 'render/ohio.yaml', service: 'fetchup-web-ohio' },
-  { id: 'oregon', name: 'Oregon, US West', neon: 'us-west-2', file: 'render/oregon.yaml', service: 'fetchup-web-oregon' },
+  { id: 'frankfurt', name: 'Frankfurt, Germany', neon: 'eu-central-1', file: 'infra/frankfurt/render.yaml', service: 'fetchup-web-frankfurt' },
+  { id: 'virginia', name: 'Virginia, US East', neon: 'us-east-1', file: 'infra/virginia/render.yaml', service: 'fetchup-web-virginia' },
+  { id: 'ohio', name: 'Ohio, US East', neon: 'us-east-2', file: 'infra/ohio/render.yaml', service: 'fetchup-web-ohio' },
+  { id: 'oregon', name: 'Oregon, US West', neon: 'us-west-2', file: 'infra/oregon/render.yaml', service: 'fetchup-web-oregon' },
 ]
 
 /** The steps on Render. Its link can't name a Blueprint file, so the form gets the region's path by hand. */
