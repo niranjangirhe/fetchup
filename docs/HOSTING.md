@@ -36,14 +36,24 @@ To try it without risk, use a copy of your list first. On Neon that is a new bra
    |---|---|
    | **Blueprint Name** | Any name, for example `fetchup`. Only you see it. |
    | **Branch** | Leave `main`. |
-   | **Blueprint Path** | Leave it empty. It means `render.yaml`. |
+   | **Blueprint Path** | The file of your [region](#regions). Empty means `render.yaml`, which is Singapore. |
    | **Specified configurations**, the value of `FETCHUP_DATABASE_URL` | Paste the database address. |
 
-3. Open the new service, `fetchup-web`, in Render's dashboard. Its page shows the public address, which ends in `.onrender.com`.
+3. Open the new service, `fetchup-web` (outside Singapore, `fetchup-web-<region>`), in Render's dashboard. Its page shows the public address, which ends in `.onrender.com`.
 4. On its **Environment** page, copy the value of `FETCHUP_KEY`. Render made it up for you. Save it in your password manager.
 5. Open the public address and sign in with that key. The browser stays signed in for 30 days.
 
-The server runs in Singapore. If your database is far from there, fork this repository, change `region` in [`render.yaml`](../render.yaml) and deploy your fork. A service can't move to another region later.
+### Regions
+
+Choose the region nearest to your database. A service can't move to another region later: you would deploy a new one and delete the old one.
+
+| Region | Blueprint Path |
+|---|---|
+| Singapore | `render.yaml` |
+| Frankfurt, Germany | `render/frankfurt.yaml` |
+| Virginia, US East | `render/virginia.yaml` |
+| Ohio, US East | `render/ohio.yaml` |
+| Oregon, US West | `render/oregon.yaml` |
 
 ### From a terminal
 
@@ -64,6 +74,8 @@ Make a plan:
 ```sh
 render blueprints create --repo https://github.com/niranjangirhe/fetchup --auto-sync=false
 ```
+
+For a region other than Singapore, add its file, for example `--path render/frankfurt.yaml`.
 
 This doesn't start anything yet. It names a file on your computer with an empty `value` for `FETCHUP_DATABASE_URL`, and the ID of the plan, `exs-…`. Put the address between the quotes, save the file, and deploy:
 
@@ -127,7 +139,7 @@ render deploys create <service-id>
 
 The server and the apps have to agree on how the list is stored. The server never upgrades a list by itself, because that would lock out apps that are older. If the two don't match, the server says that it can't open the database, or the app says that the server runs an older version.
 
-One thing does change without you: if you used the button, Render applies later changes to `render.yaml`, the file with the service's settings. You can turn that off in the settings of the Blueprint.
+One thing does change without you: if you used the button, Render applies later changes to your region's file, such as `render.yaml`, which has the service's settings. You can turn that off in the settings of the Blueprint.
 
 ## Change the database
 

@@ -2151,6 +2151,31 @@ main {
   font-size: inherit;
 }
 
+.defs dd .command {
+  color: var(--ink);
+}
+
+.pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 14px 0;
+  font-weight: 650;
+}
+
+.pick select {
+  min-width: 220px;
+  padding: 10px 14px;
+  border: 1px solid var(--ink-20);
+  border-radius: 10px;
+  background: var(--paper-2);
+  font: inherit;
+  font-weight: 500;
+  color: var(--ink);
+  cursor: pointer;
+}
+
 .steps .defs {
   margin: 16px 0 0 !important;
 }

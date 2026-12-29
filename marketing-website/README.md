@@ -53,7 +53,7 @@ Because the build draws the pages before anyone visits:
 - `src/App.tsx`: picks the page, and holds the header (sticky, with the theme switch) and the footer
 - `src/Home.tsx`: the home page's sections (hero, why, the short film, free and open source, what you can do with it, what's in a to-do, the app, one list on all your computers, up and running in five minutes, guides, questions, download)
 - `src/Guides.tsx`: the list of guides and the page a guide is shown on (contents on the side, reading progress, next guide)
-- `src/guides/`: the guides' text, one file each, and `parts.tsx` with the pieces they are written with (prompts with a copy button, chats, steps, tips, screenshots)
+- `src/guides/`: the guides' text, one file each, `OnRender.tsx` with the steps on Render for each region, and `parts.tsx` with the pieces they are written with (prompts with a copy button, chats, steps, tips, screenshots)
 - `src/routes.ts`: the pages' titles and descriptions, read by the app and by the build
 - `src/Art.tsx`: the drawings (the three steps, the guides' covers). One style: ink outlines, green for what the app adds, dotted arrows, pen notes
 - `src/Reveal.tsx`: lets content rise into place the first time it scrolls into view. It does nothing when the visitor asks for reduced motion

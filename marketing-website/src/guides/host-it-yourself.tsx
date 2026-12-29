@@ -1,9 +1,9 @@
 import { Link } from '../Link'
 import { guidePath } from '../routes'
-import { Check, Checks, Command, NewDatabase, Step, Steps, Tip, type Section } from './parts'
+import { OnRender } from './OnRender'
+import { Check, Checks, Command, Step, Steps, Tip, type Section } from './parts'
 
 const REPO = 'https://github.com/niranjangirhe/fetchup'
-const DEPLOY = `https://render.com/deploy?repo=${REPO}`
 
 export const sections: Section[] = [
   {
@@ -73,68 +73,7 @@ export const sections: Section[] = [
     title: 'put it on Render',
     body: (
       <>
-        <Steps>
-          <Step title="Click the button and sign in">
-            <p>It opens Render with Fetchup already chosen. A free account is enough.</p>
-            <p>
-              <a className="btn btn-primary btn-small" href={DEPLOY}>
-                Deploy to Render
-              </a>
-            </p>
-          </Step>
-          <Step title="Fill in the form">
-            <dl className="defs">
-              <div>
-                <dt>Blueprint Name</dt>
-                <dd>
-                  Any name, for example <code>fetchup</code>. Only you see it.
-                </dd>
-              </div>
-              <div>
-                <dt>Branch</dt>
-                <dd>
-                  Leave <code>main</code>.
-                </dd>
-              </div>
-              <div>
-                <dt>Blueprint Path</dt>
-                <dd>Leave it empty.</dd>
-              </div>
-              <div>
-                <dt>
-                  The value of <code>FETCHUP_DATABASE_URL</code>
-                </dt>
-                <dd>
-                  <p>Paste the address of your database.</p>
-                  <NewDatabase />
-                </dd>
-              </div>
-            </dl>
-          </Step>
-          <Step title="Click Deploy Blueprint">
-            <p>The first build takes a minute or two.</p>
-          </Step>
-          <Step title="Copy your access key">
-            <p>
-              Open the new service, <strong>fetchup-web</strong>, and go to its{' '}
-              <strong>Environment</strong> page. Copy the value of <code>FETCHUP_KEY</code>, which
-              Render made up for you, and save it in your password manager.
-            </p>
-          </Step>
-          <Step title="Open your list">
-            <p>
-              The address is on the service's page and ends in <code>.onrender.com</code>. Open
-              it, paste the key and sign in. The browser stays signed in for 30 days.
-            </p>
-          </Step>
-        </Steps>
-        <Tip title="far from Singapore?">
-          <p>
-            The server runs in Singapore. If your database is on the other side of the world, fork{' '}
-            <a href={REPO}>the repository</a>, change <code>region</code> in{' '}
-            <code>render.yaml</code>, and deploy your fork. The region can't be changed later.
-          </p>
-        </Tip>
+        <OnRender repo={REPO} />
       </>
     ),
   },
