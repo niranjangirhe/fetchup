@@ -70,6 +70,6 @@ Because the build draws the pages before anyone visits:
 - `public/share/`: the same for the list of guides and for each guide
 - `public/appcast.xml`: Mac update feed, written by the release workflow: do not edit by hand
 - `public/favicon.svg`: logo / favicon
-- `public/robots.txt`: lets every crawler in and points to the sitemap
+- `public/robots.txt`: lets every crawler in, allows search, AI answers and AI training (`Content-Signal`), and points to the sitemap
 
 The release workflow updates `public/appcast.xml` and redeploys the site on each new release, so the download buttons follow the latest version automatically.
